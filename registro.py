@@ -45,8 +45,9 @@ def sesiones_fase(numero):
 def clave_local(carpeta, nombre):
     valor = os.getenv(nombre)
     if valor:
-        if len(valor) < 16:
-            raise RuntimeError(f'{nombre} necesita al menos 16 caracteres.')
+        minimo = 8 if nombre == 'SIGAD_ADMIN_KEY' else 16
+        if len(valor) < minimo:
+            raise RuntimeError(f'{nombre} necesita al menos {minimo} caracteres.')
         return valor
     if os.getenv('DATABASE_URL') or os.getenv('RENDER'):
         raise RuntimeError(f'Falta configurar {nombre}.')
