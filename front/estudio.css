@@ -1,0 +1,36 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f2;color:#19352f;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1380px,95%);margin:28px auto 60px}
+.acceso{min-height:100vh;display:grid;place-items:center}
+.acceso main,section{background:white;border:1px solid #dce3dd;border-radius:16px;padding:clamp(16px,3vw,32px);margin-bottom:20px}
+.acceso main{width:min(440px,93%);box-shadow:0 12px 48px #18362f0c}
+.marca{font:bold 30px Georgia,serif;color:#066a58}
+small{letter-spacing:.13em;font-weight:650;font-size:11px;color:#47675f}
+h1{font-size:28px;margin:24px 0 4px} h2{margin:0 0 16px;font-size:20px}
+p{color:#536660;margin:8px 0 20px;font-size:15px}
+header,nav,.linea{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header button{margin-left:auto}
+.linea{align-items:end}
+label{display:grid;gap:6px;font-size:14px;font-weight:600}
+button,select,input{border-radius:8px;padding:10px;border:1px solid #cbd8d2;background:white;font:inherit;color:inherit;min-width:0;max-width:100%}
+button{background:#076554;color:white;font-size:14px;font-weight:600;cursor:pointer;border-color:transparent}
+button:hover{filter:brightness(.92)}
+button:disabled{opacity:.55}
+.sec{background:#edf5f0;color:#165a4c}
+input[type=number]{width:112px}
+.acceso form{display:grid;gap:16px}
+.acceso button{padding:13px;font-size:16px}
+a,summary{color:#096456;font-weight:600;cursor:pointer;font-size:14px}
+#mensaje:not(:empty),#claves{padding:12px;background:#e6f3ea;margin:14px 0;border-radius:8px;overflow:auto}
+#mensaje:not(:empty){position:sticky;top:5px;z-index:3}
+#mensaje.error:not(:empty){background:#fff0e8;color:#8e3115}
+.tabla{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+th,td{padding:10px 6px;border-bottom:1px solid #e3e8e4}
+th{font-size:12px;color:#49675d;background:#f5f8f5}
+td button,td select{font-size:13px;padding:6px;margin:2px}
+td:first-child{font-weight:bold}
+td details{min-width:100px}
+td details[open]{min-width:230px}
+code{overflow-wrap:anywhere}
+@media(max-width:600px){.linea label{width:100%}header small{display:none}}

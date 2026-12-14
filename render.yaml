@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: sigad-estudio
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python servidor_web.py
+    healthCheckPath: /investigador
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: SIGAD_SECRET_KEY
+        generateValue: true
+      - key: SIGAD_ADMIN_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DNI_KEY_HEX
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

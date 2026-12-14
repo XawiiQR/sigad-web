@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Acceso · SiGAD</title><link rel="stylesheet" href="/front/estudio.css"></head>
+<body class="acceso"><main>
+<div class="marca">SiGAD</div><small>ESTUDIO DE ALFABETIZACIÓN EN DATOS</small>
+<h1>Ingresa al estudio</h1>
+<p id="orientacion">Usa el mismo código en ambas jornadas y en tus cuestionarios. No escribas tu nombre.</p>
+<form id="ingreso">
+<label id="participante">Código de participante<input name="codigo" placeholder="P01" maxlength="12" required autocomplete="username"></label>
+<label>Clave de acceso<input name="clave" type="password" required autocomplete="current-password" maxlength="128"></label>
+<button>Ingresar</button>
+</form>
+<p role="status" id="mensaje"></p><a id="cambiar" href="/investigador">Acceso del investigador</a>
+</main><script src="/front/estudio.js"></script></body></html>

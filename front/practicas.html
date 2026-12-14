@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prácticas · SiGAD</title><link rel="stylesheet" href="/front/estudio.css">
+<body><main>
+<header><div class="marca">SiGAD</div><small>INVESTIGACIÓN</small><button id="salir">Cerrar sesión</button></header>
+<h1>Prácticas del estudio</h1>
+<section><h2>Enlaces de entrada a F1</h2>
+<p>Comparte solo el enlace asignado a cada participante. El DNI se solicita al confirmar la conclusión.</p>
+<div class="linea"><label>Con ayuda adaptativa<input readonly id="con-ayuda"></label>
+<label>Sin ayuda · L1<input readonly id="sin-ayuda"></label></div></section>
+<section>
+<header><h2>Seguimiento</h2><button id="actualizar">Actualizar</button></header>
+<p role="status" id="estado"></p>
+<div class="tabla"><table><thead><tr><th>Alias del pretest</th><th>Grupo</th><th>Secuencia</th><th>Fase</th><th>Tiempo activo</th><th>Registro</th></tr></thead>
+<tbody id="sesiones"></tbody></table></div>
+<p>Las prácticas sin vincular pueden incluir sesiones abandonadas. Para cruzar resultados usa la columna alias_test del resumen.</p>
+<nav><a href="/api/admin/exportar/resumen">Resumen CSV</a>
+<a href="/api/admin/exportar/eventos">Actividad CSV</a>
+<a href="/api/admin/exportar/trazas">Trazas BKT JSON</a></nav>
+</section></main><script src="/front/practicas.js"></script></body></html>

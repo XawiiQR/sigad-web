@@ -1,0 +1,15 @@
+.env
+/instance/
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+/reporte.html
+/reporte_sweetviz.html
+/output/datos_limpios_*.csv
+/output/*trazas*.jsonl
+.conda-env/
+/registros_lightva_fase1/

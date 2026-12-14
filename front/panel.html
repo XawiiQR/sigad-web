@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Investigación · SiGAD</title><link rel="stylesheet" href="/front/estudio.css"></head>
+<body><main>
+<header><div class="marca">SiGAD</div><small>INVESTIGACIÓN</small><button id="salir">Cerrar sesión</button></header>
+<h1>Participantes</h1>
+<p>Ambos grupos usan SiGAD en las cinco fases del ciclo PPDAC. El grupo experimental tiene ayuda adaptativa (L1 a L4). El grupo de control trabaja de forma autónoma (solo L1).</p>
+<p id="resumen"></p>
+<div id="mensaje" role="status"></div>
+<section>
+<form id="crear" class="linea">
+<label>Nuevos códigos<input name="cantidad" type="number" required min="1" max="50" value="15"></label>
+<button>Generar accesos</button><button type="button" class="sec" id="actualizar">Actualizar</button>
+</form>
+<p>Entrega a cada persona solo su código y su clave. La secuencia AB indica pretest A y postest B. Asigna el grupo tras el pretest y antes del primer ingreso.</p>
+<div id="claves" hidden><strong>Estas claves solo se muestran una vez. Guárdalas en privado.</strong>
+<pre></pre><button id="guardar">Descargar claves</button> <button id="ocultar" class="sec">Ocultar</button></div>
+<div class="tabla"><table><thead><tr><th>Código</th><th>Orden</th><th>Grupo</th><th>Jornada</th><th>Progreso</th><th>Último acceso o actividad</th><th>Pruebas</th><th>Acceso</th></tr></thead><tbody id="personas"></tbody></table></div>
+<p>Los cambios cierran la sesión de esa persona. El grupo queda bloqueado al empezar la práctica.</p>
+</section>
+<section>
+<h2>Registrar una prueba</h2>
+<form id="prueba" class="linea">
+<label>Código<select name="codigo" required></select></label>
+<label>Instrumento<select name="instrumento"></select></label>
+<label>Forma<select name="forma"><option value="">Sin forma</option><option>A</option><option>B</option></select></label>
+<label>Fecha y hora local<input name="fecha" type="datetime-local" required></label>
+<label>Puntaje<input name="puntaje" type="number" min="0" step="any"></label>
+<label>Máximo<input name="maximo" type="number" min="0" step="any"></label>
+<button>Registrar</button></form>
+<p>Para registrar solo la participación, deja ambos valores numéricos vacíos. Cada código admite un registro por instrumento.</p>
+<details><summary>Importar resultados de Google Forms o CSV</summary>
+<p>Usa un CSV UTF-8. Para Google Forms, indica los títulos exactos de las columnas y selecciona el instrumento y la forma. La nota puede ser 16 / 40. Si solo contiene 16, indica el máximo. Omite la columna de nota para registrar únicamente la participación.</p>
+<form id="importar" class="linea">
+<label>Archivo<input type="file" accept=".csv" required id="archivo"></label>
+<label>Instrumento<select name="instrumento"></select></label>
+<label>Forma<select name="forma"><option value="">Sin forma</option><option>A</option><option>B</option></select></label>
+<label>Columna de código<input name="colCodigo" value="Código asignado por el investigador"></label>
+<label>Columna de fecha<input name="colFecha" value="Marca temporal"></label>
+<label>Columna de nota<input name="colNota" value="Puntuación"></label>
+<label>Máximo<input name="maximo" type="number" step="any"></label>
+<button>Importar CSV</button></form>
+<p>También puedes usar el formato directo con encabezados <code>codigo,instrumento,forma,fecha,puntaje,maximo</code>. Si se detecta un duplicado o un error se cancela el lote completo.</p>
+</details></section>
+<section><h2>Exportar para el análisis</h2><nav>
+<a href="/api/admin/exportar/resumen">Resumen CSV</a>
+<a href="/api/admin/exportar/pruebas">Pruebas sin grupo CSV</a>
+<a href="/api/admin/exportar/eventos">Actividad CSV</a>
+<a href="/api/admin/exportar/trazas">Trazas BKT JSON</a>
+</nav></section>
+</main><script src="/front/estudio.js"></script></body></html>
