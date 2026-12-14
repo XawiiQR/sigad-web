@@ -9,12 +9,13 @@
 <div class="linea"><label>Con ayuda adaptativa<input readonly id="con-ayuda"></label>
 <label>Sin ayuda · L1<input readonly id="sin-ayuda"></label></div></section>
 <section>
-<header><h2>Seguimiento</h2><button id="actualizar">Actualizar</button></header>
+<header id="seguimiento"><h2>Seguimiento</h2><button id="actualizar">Actualizar</button></header>
 <p role="status" id="estado"></p>
 <div class="tabla"><table><thead><tr><th>Alias del pretest</th><th>Grupo</th><th>Secuencia</th><th>Fase</th><th>Tiempo activo</th><th>Registro</th></tr></thead>
 <tbody id="sesiones"></tbody></table></div>
+<section id="detalle" hidden aria-live="polite"></section>
 <p>Las prácticas sin vincular pueden incluir sesiones abandonadas. Para cruzar resultados usa la columna alias_test del resumen.</p>
 <nav><a href="/api/admin/exportar/resumen">Resumen CSV</a>
 <a href="/api/admin/exportar/eventos">Actividad CSV</a>
 <a href="/api/admin/exportar/trazas">Trazas BKT JSON</a></nav>
-</section></main><script src="/front/practicas.js"></script></body></html>
+</section></main><script src="/front/practicas.js?v=privado3"></script></body></html>

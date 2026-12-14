@@ -83,7 +83,6 @@ window.SigadPhase1 = class {
             <div class="f1-actions" data-complete hidden><button type="button" data-continue>Continuar a Plan (Fase 2) →</button><button type="button" data-new>Otra pregunta</button><button type="button" data-verify>Verificar sin ayuda</button></div>
             <section class="f1-help" hidden aria-live="polite"><h4 data-help-title></h4><p data-help></p><ol data-help-tasks></ol><p data-example></p></section>
             <section class="f1-advanced" data-advanced hidden aria-live="polite"></section>
-            <details class="f1-model"><summary>Seguimiento de aprendizaje · BKT</summary><p class="f1-note">Estimación del prototipo.</p><div data-model></div></details>
           </div>
         </aside>
       </div>
@@ -281,11 +280,6 @@ window.SigadPhase1 = class {
     if (!s.lightva) this.renderAdvanced();
     else if (s.motor.nivel >= 3) this.renderGuidedQuestions();
     else this.renderLightVA();
-    this.$('[data-model]').replaceChildren();
-    Object.entries(s.motor.habilidades).forEach(([k, e]) => {
-      this.$('[data-model]').append(this.textNode('p', `${k}: P(dominio) ${e.probabilidad.toFixed(3)} · ${e.tareas_correctas} tareas correctas no prescritas`));
-    });
-    this.$('[data-model]').append(this.textNode('p', `Retiro de apoyo: umbral ${s.motor.umbral}; mínimo ${s.motor.evidencia_minima} tareas distintas. Próxima tarea: nivel ${s.motor.siguiente_nivel}.`));
     if (prescrita || s.resultado) this.renderFeedback(s.resultado);
     const hasAssistContent = Boolean(
       s.completada

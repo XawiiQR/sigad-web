@@ -348,6 +348,8 @@ def registrar_estudio(app, directo=False):
         if request.method not in ('GET', 'HEAD'):
             if request.headers.get('Sec-Fetch-Site') == 'cross-site' or not request.is_json:
                 return jsonify(error='Solicitud no admitida.'), 403
+        if ruta == '/front/seguimiento.html':
+            return redirect('/investigador#seguimiento')
         if ruta == '/front/practicas.html':
             return redirect('/investigador')
         if ruta in ('/front/index.html', '/front/panel.html', '/front/acceso.html'):

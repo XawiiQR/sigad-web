@@ -7,7 +7,6 @@ const state = { level: 1, history: [], phase1Objective: '', phase2Plan: null };
 const $ = (selector) => document.querySelector(selector);
 const conversation = $('#conversation');
 const interaction = $('#interaction');
-let seguimiento;
 let faseActual = 0, segundos = 0, ultimaActividad = Date.now();
 function guardarTiempo() {
   if (!segundos || !faseActual) return;
@@ -20,7 +19,6 @@ function entrar(fase) {
   guardarTiempo();
   faseActual = fase;
   ultimaActividad = Date.now();
-  seguimiento.entrar(fase);
 }
 for (const evento of ['pointerdown','keydown','wheel','touchstart']) {
   window.addEventListener(evento, () => { ultimaActividad = Date.now(); }, {passive:true});
@@ -58,7 +56,6 @@ function addMessage(title, text, kind = 'system') {
 }
 
 function addHistory(label) {
-  seguimiento.evento(label);
   state.history.push({ time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), label });
   const item = document.createElement('li');
   item.textContent = state.history.at(-1).time + ' — ' + label;
@@ -91,7 +88,6 @@ async function startPhase2() {
   $('#session-status').textContent = 'Cargando plan…';
   window.phase2Controller = new SigadPhase2(conversation, interaction, api, {
     onState: session => {
-      seguimiento.observar(2, session);
       setLevel(session.motor.nivel);
       $('#session-status').textContent = session.completada ? 'Plan confirmado' : session.motor.nombre_nivel;
     },
@@ -119,7 +115,6 @@ async function startPhase3(origin) {
   entrar(3);
   $('#timer').hidden = true;
   window.phase3Controller = new SigadPhase3(conversation, api, origin, s => {
-    seguimiento.observar(3, s);
     setLevel(s.motor?.nivel ?? s.nivel);
     $('#session-status').textContent = s.completada
       ? 'Dataset preparado · v' + s.dataset_version
@@ -140,7 +135,6 @@ async function startPhase4(originF3) {
   window.phase4Controller = new SigadPhase4(conversation, api, originF3, {
     mode: APP_MODE,
     onState: s => {
-      seguimiento.observar(4, s);
       setLevel(s.motor?.nivel ?? s.nivel);
       $('#session-status').textContent = s.completada
         ? 'Evidencia confirmada · v' + s.analysis_version
@@ -164,7 +158,6 @@ async function startPhase5(originF4) {
   window.phase5Controller = new SigadPhase5(conversation, api, originF4, {
     mode: APP_MODE,
     onState: s => {
-      seguimiento.observar(5, s);
       if (s.completada && !$('#vinculo').open) $('#vinculo').showModal();
       setLevel(s.motor?.nivel ?? s.nivel);
       $('#session-status').textContent = s.completada
@@ -191,7 +184,6 @@ async function restartPhase1() {
   $('#session-status').textContent = 'Cargando exploración…';
   window.phase1Controller = new SigadPhase1(conversation, api, {
     onState: (session) => {
-      seguimiento.observar(1, session, window.phase1Controller.perfil);
       setLevel(session.motor.nivel);
       $('#session-status').textContent = session.completada ? 'Pregunta justificada' : session.motor.nombre_nivel;
     },
@@ -247,7 +239,6 @@ async function init() {
     if (info.tokens[i]) sessionStorage.setItem(key, info.tokens[i]);
     else sessionStorage.removeItem(key);
   }
-  seguimiento = new SigadSeguimiento($('#abrir-seguimiento'));
   $('#history-toggle').addEventListener('click', () => $('#history').classList.toggle('is-hidden'));
   if (info.fase === 5) return startPhase5(info.tokens[4]);
   if (info.fase === 4) return startPhase4(info.tokens[3]);
