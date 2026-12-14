@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulaciones OE3 · SiGAD</title><link rel="stylesheet" href="/front/estudio.css">
+<style>
+main{max-width:1080px}a{color:#076554;font-weight:600}header{justify-content:space-between}
+.aviso{background:#fff2d8;border:1px solid #e6ce9a;padding:16px;color:#69471a;border-radius:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:20px 0}
+.stats div{padding:14px;background:#124e45;border-radius:12px;color:white}.stats b{display:block;font-size:26px}
+summary{cursor:pointer;padding:12px 0}details{border-bottom:1px solid #dde5df}
+article{margin:12px 0;padding:12px 18px;background:#f5f8f5;border-radius:12px}
+article p{margin:5px 0}td{white-space:nowrap}small{letter-spacing:.05em}nav a{padding:9px 12px;background:#edf5f0;border-radius:9px}
+</style>
+<main><header><a href="/investigador">← Panel del investigador</a><small>SiGAD · OE3</small></header>
+<h1>Simulaciones de prácticas</h1>
+<p class="aviso"><b>Datos sintéticos de prueba.</b> Los recorridos se ejecutaron con guiones y evaluadores locales. Están separados de los participantes humanos y de las descargas oficiales.</p>
+{% if not lotes %}<section>No hay lotes de simulación disponibles.</section>{% else %}
+<nav>{% for id in lotes %}<a href="?lote={{id}}">{{id}}</a>{% endfor %}</nav>
+<div class="stats">
+{% for valor,nombre in [(total.agentes,'Agentes'),(total.completan,'F5 confirmada'),(total.agentes-total.completan,'Sin concluir'),(total.intentos,'Intentos'),(total.eventos,'Eventos')] %}
+<div><b>{{valor}}</b>{{nombre}}</div>{% endfor %}</div>
+<section><h2>Descargas · {{lote}}</h2>
+<nav>{% for k,label in [('metricas','Métricas CSV'),('resumen','Agentes CSV'),('trazas','Trazas BKT JSON'),('recorrido','Recorridos JSON')] %}
+<a href="{{url_for('simulaciones',lote=lote,archivo=k)}}">{{label}} ↓</a>{% endfor %}</nav></section>
+<section><h2>Recorridos por grupo</h2>
+<div class="tabla"><table><thead><tr><th>Grupo</th><th>Agentes</th><th>Completan F5</th><th>Finalización</th><th>Intentos</th><th>Sin resolver</th><th>Ayudas solicitadas</th></tr></thead>
+{% for r in filas %}<tr><td>{{r.grupo|capitalize}}</td><td>{{r.agentes}}</td><td>{{r.completan}}</td><td>{{r.porcentaje}} %</td><td>{{r.intentos}}</td><td>{{r.sin_resolver}}</td><td>{{r.solicitudes}}</td></tr>{% endfor %}</table></div>
+<p>Los intentos sin resolver incluyen aquellos que después se corrigieron. La finalización describe estos guiones y no mide el efecto de la ayuda.</p>
+<h2>Evaluaciones por grado de ayuda</h2>
+<div class="tabla"><table><thead><tr><th>Grupo</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>Aciertos en L1</th></tr></thead>
+{% for r in filas %}<tr><td>{{r.grupo|capitalize}}</td><td>{{r.L1}}</td><td>{{r.L2}}</td><td>{{r.L3}}</td><td>{{r.L4}}</td><td>{{r.aciertos_L1}} de {{r.L1}}</td></tr>{% endfor %}</table></div>
+<p>Cada habilidad se cuenta por separado. Un acierto en L1 corresponde a una puntuación de 2 en ese nivel.</p>
+<h2>Predicción BKT</h2><div class="tabla"><table><thead><tr><th>Grupo</th><th>Elegibles</th><th>Sin historial</th><th>Con historial</th><th>RMSE</th><th>AUC</th></tr></thead>
+{% for r in filas %}<tr><td>{{r.grupo|capitalize}}</td><td>{{r.elegibles}}</td><td>{{r.sin_historial}}</td><td>{{r.con_historial}}</td><td>{{r.RMSE if r.RMSE is not none else 'Sin datos'}}</td><td>{{r.AUC if r.AUC is not none else 'Sin datos'}}</td></tr>{% endfor %}</table></div>
+<p>Se excluye la primera observación elegible de cada agente y habilidad. AUC requiere aciertos y errores. {% if not total.con_historial %}Este lote necesita nuevas oportunidades por habilidad para medir la predicción con historial.{% endif %}</p></section>
+<section><h2>Respuestas y reintentos</h2>
+{% for c in casos %}<details><summary><b>{{c.agente}}</b> · {{c.grupo}} · {{c.caso}} · {{c.fases}}/5 fases confirmadas</summary>
+{% for texto,ok,notas in detalle.get(c.agente,[]) %}<article><b>Intento {{loop.index}} · {{'Resuelto' if ok else 'Sin resolver'}}</b>
+{% if notas %} · {{notas[0].phase}} · L{{notas[0].assistance_received}}{% endif %}<p>{{texto}}</p>
+{% for t in notas %}<small>{{t.skill_id}} · {{t.rubric_score}}/2</small>{{' | ' if not loop.last}}{% endfor %}</article>{% endfor %}
+</details>{% endfor %}</section>{% endif %}</main></html>

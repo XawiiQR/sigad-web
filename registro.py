@@ -100,6 +100,10 @@ class Registro:
                           WHEN 'control' THEN 'control' END
                    FROM personas WHERE personas.codigo=enlaces_estudio.codigo)
                    WHERE grupo_estudio IS NULL""")
+            sql("""CREATE TABLE IF NOT EXISTS simulaciones_oe3(
+                lote TEXT PRIMARY KEY CHECK (substr(lote,1,4)='SIM-'),
+                creado TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                datos JSONB NOT NULL)""")
             sql("""CREATE TABLE IF NOT EXISTS intentos(
                 origen TEXT PRIMARY KEY, inicio INTEGER, cantidad INTEGER)""")
 
@@ -348,6 +352,8 @@ def registrar_estudio(app, directo=False):
         if request.method not in ('GET', 'HEAD'):
             if request.headers.get('Sec-Fetch-Site') == 'cross-site' or not request.is_json:
                 return jsonify(error='Solicitud no admitida.'), 403
+        if ruta == '/investigador/simulaciones':
+            return
         if ruta == '/front/seguimiento.html':
             return redirect('/investigador#seguimiento')
         if ruta == '/front/practicas.html':
@@ -500,13 +506,24 @@ def registrar_estudio(app, directo=False):
         return jsonify(ok=True)
 
     registrar_panel(app, reg)
+    if directo:
+        from simulaciones import registrar_simulaciones
+        registrar_simulaciones(app, reg)
 
 
 def registrar_panel(app, reg):
-    def informe(sql):
+    # Solo vincular() crea un enlace después de confirmar F5 y verificar el DNI.
+    finales = "SELECT codigo FROM enlaces_estudio WHERE alias_test NOT IN ('P0','PRUEBA')"
+    filtros = {
+        'finalizadas': ' WHERE p.codigo IN (' + finales + ')',
+        'pendientes': ' WHERE e.codigo IS NULL',
+        'ensayos': " WHERE e.alias_test IN ('P0','PRUEBA')",
+    }
+
+    def informe(sql, vista=None):
         filas = []
         for p in sql("""SELECT p.codigo,p.grupo,p.secuencia,p.jornada,p.fase,p.ultimo,p.activa,e.alias_test,e.grupo_estudio
-                     FROM personas p LEFT JOIN enlaces_estudio e ON e.codigo=p.codigo ORDER BY p.codigo"""):
+                     FROM personas p LEFT JOIN enlaces_estudio e ON e.codigo=p.codigo""" + filtros.get(vista, "") + " ORDER BY e.alias_test,p.codigo"):
             fila = dict(p)
             codigo = (p['codigo'],)
             fila['avances'] = [dict(r) for r in sql(
@@ -521,7 +538,7 @@ def registrar_panel(app, reg):
     @app.get('/api/admin/panel')
     def panel():
         with reg.conexion() as sql:
-            return jsonify(personas=informe(sql), instrumentos=INSTRUMENTOS)
+            return jsonify(personas=informe(sql, request.args.get("vista")), instrumentos=INSTRUMENTOS)
 
     @app.post('/api/admin/crear')
     def crear():
@@ -617,12 +634,14 @@ def registrar_panel(app, reg):
     @app.get('/api/admin/exportar/<tipo>')
     def exportar(tipo):
         codigo = request.args.get('codigo', '')
+        solo_finales = request.args.get('vista') == 'finalizadas'
+        filtro = 'codigo IN (' + finales + ')' if solo_finales else '1=1'
         with reg.conexion() as sql:
             if tipo == 'pruebas':
                 filas = sql('SELECT * FROM pruebas ORDER BY codigo,fecha').fetchall()
                 return descargar(tipo, filas, (*CAMPOS, 'registrado'))
             if tipo == 'resumen':
-                filas = informe(sql)
+                filas = informe(sql, 'finalizadas' if solo_finales else None)
                 for fila in filas:
                     for k in INSTRUMENTOS:
                         fila[k] = ''
@@ -630,11 +649,11 @@ def registrar_panel(app, reg):
                         fila[prueba['instrumento']] = prueba['puntaje'] if prueba['puntaje'] is not None else 'Registrado'
                 return descargar(tipo, filas, ('codigo','alias_test','grupo_estudio','grupo','secuencia','jornada','fase','ultimo','segundos_activos',*INSTRUMENTOS))
             if tipo == 'eventos':
-                filas = sql('SELECT * FROM eventos ORDER BY fecha,id').fetchall()
+                filas = sql('SELECT * FROM eventos WHERE ' + filtro + ' ORDER BY fecha,id').fetchall()
                 return descargar(tipo, filas, ('codigo','jornada','fecha','fase','accion','detalle'))
             if tipo == 'trazas':
                 filas = sql("""SELECT jornada,detalle FROM eventos WHERE accion='traza'
-                               AND (codigo=? OR ?='') ORDER BY fecha,id""", (codigo,codigo))
+                               AND (codigo=? OR ?='') AND """ + filtro + ' ORDER BY fecha,id', (codigo,codigo))
                 trazas = [dict(json.loads(r['detalle']), jornada=r['jornada']) for r in filas]
                 trazas.sort(key=lambda t: t['timestamp'])
                 return Response(json.dumps(trazas, ensure_ascii=False), mimetype='application/json',

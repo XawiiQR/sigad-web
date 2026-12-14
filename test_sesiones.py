@@ -83,6 +83,28 @@ class TestSesiones(unittest.TestCase):
         self.assertEqual(c.get('/api/mi-sesion',headers={'X-SiGAD-Practica':'/sin-ayuda'}).status_code,401)
         self.assertEqual(self.iniciar(c,'/con-ayuda')['codigo'],y[0])
 
+    def test_filtros_seguimiento(self):
+        c=self.app.test_client()
+        reg=self.app.extensions['estudio']
+        c.post('/api/ingreso',json={'codigo':'ADMIN','clave':reg.admin})
+        with reg.conexion() as sql:
+            for codigo,alias in [('real','P01'),('ensayo','P0'),('pendiente',None)]:
+                sql("INSERT INTO personas(codigo,clave,grupo,secuencia) VALUES(?,?,?,?)",
+                    (codigo,'','control','AB'))
+                if alias:
+                    sql("INSERT INTO enlaces_estudio VALUES(?,?,?,?,?)",(codigo,codigo,alias,'control','hoy'))
+                reg.evento(sql,{'codigo':codigo,'jornada':1},'traza',1,
+                           {'timestamp':'hoy','participant_id':codigo})
+        for vista,codigo in [('finalizadas','real'),('pendientes','pendiente'),('ensayos','ensayo')]:
+            filas=c.get('/api/admin/panel?vista='+vista).json['personas']
+            self.assertEqual([p['codigo'] for p in filas],[codigo])
+        for tipo in ('resumen','eventos','trazas'):
+            texto=c.get('/api/admin/exportar/'+tipo+'?vista=finalizadas').get_data(as_text=True)
+            self.assertIn('real',texto)
+            self.assertNotIn('pendiente',texto)
+            self.assertNotIn('ensayo',texto)
+        self.assertEqual(len(c.get('/api/admin/exportar/trazas?codigo=pendiente').json),1)
+
     def test_ocho_en_paralelo(self):
         inicio = Barrier(8)
         def practicar(i):

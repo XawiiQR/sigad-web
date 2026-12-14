@@ -56,21 +56,35 @@ async function verSeguimiento(p) {
     estado.textContent='No se pudieron consultar las trazas. Pulsa Actualizar.';
   }
 }
+let carga=0;
 async function cargarPracticas() {
+  const turno=++carga;
+  const vista=campo('vista').value;
+  campo('estado').textContent='Consultando prácticas…';
+  consulta++;
+  campo('detalle').hidden=true;
+  campo('sesiones').replaceChildren();
   try {
-    const r = await fetch('/api/admin/panel');
+    const r = await fetch('/api/admin/panel?vista='+encodeURIComponent(vista));
     if (r.status === 403) return location.reload();
     if (!r.ok) throw Error();
     const {personas} = await r.json();
+    if (turno!==carga) return;
     const filas = campo('sesiones');
     filas.replaceChildren();
-    const vinculadas = personas.filter(p=>p.alias_test && !['P0','PRUEBA'].includes(p.alias_test));
-    const contar = grupo => vinculadas.filter(p=>p.grupo_estudio===grupo).length;
-    campo('estado').textContent = 'Prácticas vinculadas sin ensayos · Experimental: '+contar('experimental')+' · Control: '+contar('control');
+    const contar = grupo => personas.filter(p=>p.grupo_estudio===grupo).length;
+    campo('estado').textContent = vista==='finalizadas'
+      ? 'Finalizadas: '+personas.length+' · Experimental: '+contar('experimental')+' · Control: '+contar('control')
+      : (vista==='ensayos'?'Ensayos vinculados: ':'Sin vincular: ')+personas.length;
+    if (!personas.length) {
+      const celda=filas.insertRow().insertCell();
+      celda.colSpan=6;
+      celda.textContent=vista==='finalizadas'?'Aquí aparecerán quienes completen F5 y vinculen su DNI al pretest.':'No hay prácticas en esta vista.';
+    }
     for (const p of personas) {
       const tr = filas.insertRow();
       const modo = {control:'Control · solo L1',experimental:'Experimental · ayuda adaptativa'}[p.grupo_estudio]
-        || (p.grupo==='control' ? 'En curso · sin ayuda' : 'En curso · con ayuda');
+        || (p.grupo==='control' ? 'Sin ayuda · L1' : 'Con ayuda');
       for (const valor of [p.alias_test || 'Sesión '+p.codigo.slice(-8),modo,p.secuencia,p.fase ? 'F'+p.fase : 'Sin iniciar',
                            Math.floor(p.segundos_activos/60)+' min']) tr.insertCell().textContent=valor;
       const a=document.createElement('a');
@@ -86,9 +100,12 @@ async function cargarPracticas() {
       if (seleccion===p.codigo) verSeguimiento(p);
     }
   } catch {
+    if (turno!==carga) return;
     campo('estado').textContent='No se pudo consultar el registro. Vuelve a intentar.';
   }
 }
+campo('vista').value='finalizadas';
+campo('vista').onchange=()=>{seleccion=null; cargarPracticas();};
 campo('actualizar').onclick=cargarPracticas;
 campo('salir').onclick=async()=>{
   await fetch('/api/salir',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
