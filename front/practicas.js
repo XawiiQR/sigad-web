@@ -1,6 +1,6 @@
 'use strict';
 const campo = id => document.getElementById(id);
-for (const ruta of ['con-ayuda','sin-ayuda']) {
+for (const ruta of ['con-ayuda','sin-ayuda','oe1']) {
   campo(ruta).value = location.origin + '/' + ruta;
   campo(ruta).onclick = e => e.target.select();
 }

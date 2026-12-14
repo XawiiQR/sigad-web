@@ -360,7 +360,7 @@ def registrar_estudio(app, directo=False):
             return redirect('/investigador')
         if ruta in ('/front/index.html', '/front/panel.html', '/front/acceso.html'):
             return redirect('/investigador' if ruta.endswith('panel.html') else '/')
-        if directo and ruta in ('/', '/con-ayuda', '/sin-ayuda', '/api/iniciar'):
+        if directo and ruta in ('/oe1', '/api/oe1', '/', '/con-ayuda', '/sin-ayuda', '/api/iniciar'):
             return
         if ruta in ('/api/ingreso', '/api/salir', '/investigador') or ruta.startswith('/front/'):
             return
@@ -507,6 +507,8 @@ def registrar_estudio(app, directo=False):
 
     registrar_panel(app, reg)
     if directo:
+        from oe1 import registrar_oe1
+        registrar_oe1(app, reg, buscar_pretest, ahora)
         from simulaciones import registrar_simulaciones
         registrar_simulaciones(app, reg)
 

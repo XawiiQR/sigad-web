@@ -1,0 +1,14 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calidad del guiado · SiGAD</title><link rel="stylesheet" href="/front/estudio.css"><link rel="stylesheet" href="/front/oe1.css"></head>
+<body><main><header><div class="marca">SiGAD</div><small>EXPERIENCIA DE USO</small></header>
+<h1>¿Cómo fue la ayuda que recibiste?</h1>
+<p>Piensa en tu práctica con ayuda adaptativa. Indica cuánto estás de acuerdo con cada frase. No hay respuestas correctas ni incorrectas.</p>
+<form id="encuesta"><div class="escala"><strong id="avance">0 de 14</strong><span>1 · Totalmente en desacuerdo</span><span>4 · Neutral</span><span>7 · Totalmente de acuerdo</span></div>
+{% for k,texto in preguntas %}<fieldset><legend><b>{{ loop.index }}.</b> {{ texto }}</legend>
+<div class="opciones">{% for i in range(1,8) %}<label><input type="radio" name="{{ k }}" value="{{ i }}" required><span>{{ i }}</span></label>{% endfor %}</div>
+</fieldset>{% endfor %}
+<section><label for="dni">DNI del participante</label><p>Usa el mismo DNI del pretest para vincular tus respuestas. El cuestionario no guarda el número.</p>
+<input id="dni" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" placeholder="8 dígitos" required>
+<p role="alert" id="aviso"></p><button>Enviar respuestas</button></section></form>
+<section id="fin" tabindex="-1" hidden><h2>Respuestas guardadas</h2>Gracias por compartir tu experiencia. Ya puedes cerrar esta página.</section>
+</main><script src="/front/oe1.js"></script></body></html>
