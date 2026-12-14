@@ -73,7 +73,12 @@ async function cargarPracticas() {
     const filas = campo('sesiones');
     filas.replaceChildren();
     const contar = grupo => personas.filter(p=>p.grupo_estudio===grupo).length;
-    campo('estado').textContent = vista==='finalizadas'
+    const piloto=vista.startsWith('simuladas');
+    document.querySelectorAll('nav a[href^="/api/admin/exportar/"]').forEach(a=>{
+      a.search='?vista='+(piloto?vista:'finalizadas');
+    });
+    campo('notaDescarga').textContent=piloto?'Descargas de simulación · Sin DNI ni tiempos reales.':'Descargas de prácticas finalizadas y vinculadas, sin ensayos ni simulaciones.';
+    campo('estado').textContent = piloto ? 'Simuladas: '+personas.length+' · F5 confirmada: '+personas.filter(p=>p.alias_test).length : vista==='finalizadas'
       ? 'Finalizadas: '+personas.length+' · Experimental: '+contar('experimental')+' · Control: '+contar('control')
       : (vista==='ensayos'?'Ensayos vinculados: ':'Sin vincular: ')+personas.length;
     if (!personas.length) {
@@ -85,8 +90,8 @@ async function cargarPracticas() {
       const tr = filas.insertRow();
       const modo = {control:'Control · solo L1',experimental:'Experimental · ayuda adaptativa'}[p.grupo_estudio]
         || (p.grupo==='control' ? 'Sin ayuda · L1' : 'Con ayuda');
-      for (const valor of [p.alias_test || 'Sesión '+p.codigo.slice(-8),modo,p.secuencia,p.fase ? 'F'+p.fase : 'Sin iniciar',
-                           Math.floor(p.segundos_activos/60)+' min']) tr.insertCell().textContent=valor;
+      for (const valor of [p.alias_test || (piloto?p.codigo+' · incompleta':'Sesión '+p.codigo.slice(-8)),modo,p.secuencia,p.fase ? 'F'+p.fase : 'Sin iniciar',
+                           piloto?'—':Math.floor(p.segundos_activos/60)+' min']) tr.insertCell().textContent=valor;
       const a=document.createElement('a');
       a.href='/api/admin/exportar/trazas?codigo='+encodeURIComponent(p.codigo);
       a.textContent='Descargar trazas';

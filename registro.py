@@ -512,19 +512,28 @@ def registrar_estudio(app, directo=False):
 
 
 def registrar_panel(app, reg):
-    # Solo vincular() crea un enlace después de confirmar F5 y verificar el DNI.
-    finales = "SELECT codigo FROM enlaces_estudio WHERE alias_test NOT IN ('P0','PRUEBA')"
+    # SIM- se reserva para prácticas sintéticas sin DNI.
+    normal = " WHERE substr(p.codigo,1,4)<>'SIM-'"
+    sim = " WHERE substr(p.codigo,1,4)='SIM-'"
+
+    finales = "SELECT codigo FROM enlaces_estudio WHERE substr(codigo,1,4)<>'SIM-' AND alias_test NOT IN ('P0','PRUEBA')"
     filtros = {
         'finalizadas': ' WHERE p.codigo IN (' + finales + ')',
-        'pendientes': ' WHERE e.codigo IS NULL',
+        'pendientes': normal + ' AND e.codigo IS NULL',
+        'simuladas': sim,
+        'simuladas_finalizadas': sim + ' AND e.codigo IS NOT NULL',
         'ensayos': " WHERE e.alias_test IN ('P0','PRUEBA')",
     }
 
     def informe(sql, vista=None):
         filas = []
         for p in sql("""SELECT p.codigo,p.grupo,p.secuencia,p.jornada,p.fase,p.ultimo,p.activa,e.alias_test,e.grupo_estudio
-                     FROM personas p LEFT JOIN enlaces_estudio e ON e.codigo=p.codigo""" + filtros.get(vista, "") + " ORDER BY e.alias_test,p.codigo"):
+                     FROM personas p LEFT JOIN enlaces_estudio e ON e.codigo=p.codigo""" + filtros.get(vista, normal) + " ORDER BY e.alias_test,p.codigo"):
             fila = dict(p)
+            if p['codigo'].startswith('SIM-'):
+                fila.update(avances=[], pruebas=[], segundos_activos=None)
+                filas.append(fila)
+                continue
             codigo = (p['codigo'],)
             fila['avances'] = [dict(r) for r in sql(
                 'SELECT fase,nivel,completa,fecha FROM avances WHERE codigo=? ORDER BY fase', codigo)]
@@ -547,7 +556,7 @@ def registrar_panel(app, reg):
         if type(cantidad) is not int or not 1 <= cantidad <= 50:
             return jsonify(error='Indica una cantidad entre 1 y 50.'), 400
         with reg.conexion() as sql:
-            inicio = sql('SELECT COUNT(*) AS n FROM personas').fetchone()['n']
+            inicio = sql("SELECT COUNT(*) AS n FROM personas WHERE substr(codigo,1,4)<>'SIM-'").fetchone()['n']
             secuencias = ['AB' if (inicio + i) % 2 == 0 else 'BA' for i in range(cantidad)]
             secrets.SystemRandom().shuffle(secuencias)
             nuevos = []
@@ -634,14 +643,17 @@ def registrar_panel(app, reg):
     @app.get('/api/admin/exportar/<tipo>')
     def exportar(tipo):
         codigo = request.args.get('codigo', '')
-        solo_finales = request.args.get('vista') == 'finalizadas'
-        filtro = 'codigo IN (' + finales + ')' if solo_finales else '1=1'
+        vista = request.args.get('vista')
+        if not vista and codigo.startswith('SIM-') and tipo == 'trazas':
+            vista = 'simuladas'
+        filtro = ('codigo IN (SELECT p.codigo FROM personas p LEFT JOIN enlaces_estudio e '
+                  'ON e.codigo=p.codigo' + filtros.get(vista, normal) + ')')
         with reg.conexion() as sql:
             if tipo == 'pruebas':
-                filas = sql('SELECT * FROM pruebas ORDER BY codigo,fecha').fetchall()
+                filas = sql('SELECT * FROM pruebas WHERE ' + filtro + ' ORDER BY codigo,fecha').fetchall()
                 return descargar(tipo, filas, (*CAMPOS, 'registrado'))
             if tipo == 'resumen':
-                filas = informe(sql, 'finalizadas' if solo_finales else None)
+                filas = informe(sql, vista)
                 for fila in filas:
                     for k in INSTRUMENTOS:
                         fila[k] = ''

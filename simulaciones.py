@@ -67,6 +67,11 @@ def registrar_simulaciones(app, reg):
             datos = sql('SELECT datos FROM simulaciones_oe3 WHERE lote=?',(lote,)).fetchone()['datos']
         if isinstance(datos,str):
             datos = json.loads(datos)
+        with reg.conexion() as sql:
+            registros = sql("SELECT detalle FROM eventos WHERE accion='traza' AND substr(codigo,1,4)='SIM-' ORDER BY fecha,id")
+            trazas = [t for r in registros if (t := json.loads(r['detalle'])).get('lote') == lote]
+        if trazas:
+            datos['trazas'] = trazas
         filas = metricas(datos)
         tipo = request.args.get('archivo')
         if tipo:
