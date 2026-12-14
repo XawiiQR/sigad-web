@@ -507,6 +507,8 @@ def registrar_estudio(app, directo=False):
 
     registrar_panel(app, reg)
     if directo:
+        from exportacion_oe import registrar_exportacion
+        registrar_exportacion(app, reg)
         from oe1 import registrar_oe1
         registrar_oe1(app, reg, buscar_pretest, ahora)
         from simulaciones import registrar_simulaciones

@@ -101,7 +101,15 @@ async function cargarPracticas() {
         verSeguimiento(p);
         campo('detalle').scrollIntoView({block:'start'});
       };
-      tr.insertCell().append(boton,document.createTextNode(' '),a);
+      const acciones=tr.insertCell();
+      acciones.append(boton,document.createTextNode(' '),a);
+      if(vista==='finalizadas' && /^P0*[1-9][0-9]*$/.test(p.alias_test)){
+        const archivo=document.createElement('a');
+        archivo.href='/api/admin/participante/'+encodeURIComponent(p.alias_test)+'.json';
+        archivo.textContent='Descargar JSON';
+        archivo.title='OE1, OE2 y OE3 de '+p.alias_test;
+        acciones.append(document.createTextNode(' · '),archivo);
+      }
       if (seleccion===p.codigo) verSeguimiento(p);
     }
   } catch {

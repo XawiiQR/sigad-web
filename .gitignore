@@ -13,3 +13,5 @@ __pycache__/
 /output/*trazas*.jsonl
 .conda-env/
 /registros_lightva_fase1/
+P[0-9]*_completo.json
+SiGAD_P[0-9]*.json
