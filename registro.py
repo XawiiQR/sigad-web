@@ -19,6 +19,7 @@ from pathlib import Path
 
 from flask import (Response, abort, g, has_request_context, jsonify, redirect,
                    request, send_from_directory, session)
+from flask.sessions import SecureCookieSessionInterface
 from werkzeug.local import LocalProxy
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -218,6 +219,26 @@ def buscar_pretest(sql, dni):
                     AND s.stage='pretest' AND s.submitted_at IS NOT NULL)""", (huella,)).fetchone()
 
 
+GRUPOS_WEB = {'/sin-ayuda': 'control', '/con-ayuda': 'entrenamiento', '/': 'entrenamiento'}
+
+
+def modalidad_web():
+    if not has_request_context():
+        return None
+    ruta = request.path
+    if ruta in ('/api/iniciar', '/api/mi-sesion', '/api/actividad', '/api/vincular') or ruta.startswith('/api/fase'):
+        return GRUPOS_WEB.get(request.headers.get('X-SiGAD-Practica'))
+    return None
+
+
+class SesionesPractica(SecureCookieSessionInterface):
+    """Distingue las dos prácticas y el panel, incluso en solicitudes simultáneas."""
+    def get_cookie_name(self, app):
+        base = super().get_cookie_name(app)
+        grupo = modalidad_web()
+        return f'{base}_{grupo}' if grupo else base
+
+
 def registrar_estudio(app, directo=False):
     if directo and os.getenv('DATABASE_URL'):
         os.environ['SIGAD_PRIVATE_SCHEMA'] = '1'
@@ -235,6 +256,8 @@ def registrar_estudio(app, directo=False):
         return send_from_directory(Path(app.root_path) / 'front', nombre)
 
     if directo:
+        app.session_interface = SesionesPractica()
+
         @app.get('/sin-ayuda')
         @app.get('/con-ayuda')
         def entrada_directa():
@@ -243,20 +266,32 @@ def registrar_estudio(app, directo=False):
         @app.post('/api/iniciar')
         def comenzar():
             datos = request.get_json()
-            enlaces = {'/sin-ayuda':'control', '/con-ayuda':'entrenamiento', '/':'entrenamiento'}
+            enlaces = GRUPOS_WEB
             ruta = datos.get('ruta') if isinstance(datos, dict) else None
             if not isinstance(ruta, str) or ruta not in enlaces:
                 abort(400)
+            grupo = modalidad_web()
+            if grupo and grupo != enlaces[ruta]:
+                abort(400)
+            if not grupo and request.headers.get('X-SiGAD-Practica'):
+                abort(400)
             with reg.conexion() as sql:
-                if session.get('codigo'):
+                # Recuperar una práctica previa al despliegue solo en su modalidad original.
+                anterior = session
+                if grupo and not session.get('codigo'):
+                    anterior = SecureCookieSessionInterface().open_session(app, request)
+                if anterior and anterior.get('codigo'):
                     actual = sql('SELECT grupo,activa FROM personas WHERE codigo=? AND acceso=?',
-                                 (session['codigo'], session.get('acceso'))).fetchone()
-                    if actual:
+                                 (anterior['codigo'], anterior.get('acceso'))).fetchone()
+                    if actual and (actual['grupo'] == enlaces[ruta] or (not grupo and ruta == '/')):
                         if not actual['activa']:
                             return jsonify(error='La práctica está pausada.'), 409
-                        if ruta != '/' and actual['grupo'] != enlaces[ruta]:
-                            return jsonify(error='Hay una práctica en curso. Vuelve al enlace original.'), 409
+                        if not session.get('codigo'):
+                            session.update(codigo=anterior['codigo'], acceso=anterior['acceso'])
+                            session.permanent = True
                         return jsonify(ok=True)
+                    if actual and (not grupo or session.get('codigo')):
+                        return jsonify(error='Recarga la página para actualizar SiGAD.'), 409
                 codigo = 'S' + secrets.token_hex(10)
                 acceso = secrets.token_urlsafe(24)
                 sql("""INSERT INTO personas(codigo,clave,grupo,secuencia,acceso,ultimo)
@@ -336,6 +371,8 @@ def registrar_estudio(app, directo=False):
                 if ruta == '/':
                     return pagina('acceso.html')
                 return jsonify(error='Inicia sesión para continuar.'), 401
+            if directo and modalidad_web() and p['grupo'] != modalidad_web():
+                abort(403)
             g.persona = dict(p)
             if directo and ruta == '/api/vincular':
                 return

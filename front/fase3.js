@@ -1640,7 +1640,7 @@ window.SigadPhase3 = class {
   async download() {
     try {
       const response = await fetch((window.SIGAD_API_BASE ?? '') + '/api/fase3/descargar', {
-        headers: { 'X-SiGAD-Phase3': this.session.sesion }
+        headers: { 'X-SiGAD-Practica': location.pathname, 'X-SiGAD-Phase3': this.session.sesion }
       });
       if (!response.ok) throw Error('No se pudo descargar la copia.');
       const url = URL.createObjectURL(await response.blob());

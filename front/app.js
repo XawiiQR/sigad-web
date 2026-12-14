@@ -1,4 +1,5 @@
 const API_BASE = '';
+const PRACTICA = location.pathname;
 let APP_MODE, PARTICIPANT_ID;
 window.SIGAD_API_BASE = '';
 let apiBase = API_BASE;
@@ -12,7 +13,7 @@ function guardarTiempo() {
   if (!segundos || !faseActual) return;
   const body = JSON.stringify({codigo: PARTICIPANT_ID, fase: faseActual, segundos});
   segundos = 0;
-  return fetch('/api/actividad', {method:'POST', headers:{'Content-Type':'application/json'}, body, keepalive:true});
+  return fetch('/api/actividad', {method:'POST', headers:{'Content-Type':'application/json','X-SiGAD-Practica':PRACTICA}, body, keepalive:true});
 }
 
 function entrar(fase) {
@@ -37,6 +38,7 @@ async function api(path, options = {}) {
     'X-SiGAD-Mode': APP_MODE,
     'X-SiGAD-Participant': PARTICIPANT_ID,
     ...(options.headers || {}),
+    'X-SiGAD-Practica': PRACTICA,
   };
   const requestOptions = { ...options, headers: mergedHeaders };
   let response = await fetch(`${apiBase}${path}`, requestOptions);
@@ -232,7 +234,7 @@ async function init() {
       boton.disabled = false;
     }
   };
-  await api('/api/iniciar',{method:'POST',body:JSON.stringify({ruta:location.pathname})});
+  await api('/api/iniciar',{method:'POST',body:JSON.stringify({ruta:PRACTICA})});
   const info = await api('/api/mi-sesion');
   PARTICIPANT_ID = info.codigo;
   APP_MODE = info.modo;

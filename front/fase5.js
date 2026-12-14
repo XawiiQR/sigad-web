@@ -146,7 +146,7 @@ window.SigadPhase5 = class {
     try {
       const base = window.SIGAD_API_BASE ?? '';
       const r = await fetch(`${base}/api/fase5/reporte`, {
-        headers: { 'X-SiGAD-Phase5': this.session.sesion },
+        headers: { 'X-SiGAD-Practica': location.pathname, 'X-SiGAD-Phase5': this.session.sesion },
       });
       if (!r.ok) throw Error('No se pudo generar el reporte.');
       const url = URL.createObjectURL(await r.blob());
