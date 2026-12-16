@@ -5,6 +5,8 @@ window.SigadPhase1 = class {
     this.variable = ''; this.vista = ''; this.secundaria = null;
     this.busy = false; this.chartRequest = 0; this.viewSelections = {}; this.chosenVars = []; this.chartPage = 0;
     this.assistOpen = false;
+    this.focusStep = 1;
+    this.interactedStep = 0;
     this.clock = null;
   }
   $(selector) { return this.host.querySelector(selector); }
@@ -15,7 +17,7 @@ window.SigadPhase1 = class {
     });
   }
   async mount() {
-    this.perfil = await this.request('perfil');
+    this.perfil = (await this.callbacks.perfilInicial) || await this.request('perfil');
     if (!this.host.isConnected) return;
     const numericas = this.perfil.variables.filter(v => Object.values(v.vistas).some(x => x.disponible));
     if (!numericas.length) throw new Error('El dataset no tiene variables suficientes para las vistas de esta fase.');
@@ -50,20 +52,30 @@ window.SigadPhase1 = class {
           <span aria-current="step"><b>1</b> Problema</span><span><b>2</b> Plan</span><span><b>3</b> Datos</span><span><b>4</b> Análisis</span><span><b>5</b> Conclusión</span>
         </nav>
         <p class="f1-task-cue" role="status"></p>
+        <nav class="f1-step-guide" data-step-guide hidden aria-label="Pasos de esta fase">
+          <button type="button" data-goto-step="1"><b>1</b> Elige variables</button>
+          <span class="f1-step-arrow" aria-hidden="true">→</span>
+          <button type="button" data-goto-step="2"><b>2</b> Observa el gráfico</button>
+          <span class="f1-step-arrow" aria-hidden="true">→</span>
+          <button type="button" data-goto-step="3"><b>3</b> Escribe tu pregunta</button>
+        </nav>
       </header>
       <div class="f1-layout f1-problem-layout">
-        <aside class="f1-panel f1-variables" aria-labelledby="f1-variables-title">
+        <aside class="f1-panel f1-variables" data-focus-panel="1" aria-labelledby="f1-variables-title">
           <div class="f1-panel-head">
-            <h3 id="f1-variables-title">Variables</h3>
+            <h3 id="f1-variables-title"><span class="f1-step-dot" data-step-dot="1">1</span> Variables</h3>
+            <span class="f1-focus-pill" data-focus-pill="1">Empieza aquí</span>
             <span class="f1-note" data-dataset-summary></span>
           </div>
           <div data-vars></div>
-          <section class="f1-context" aria-live="polite"><span>Qué mide</span><h4 data-name></h4><p data-description></p></section>
+          <section class="f1-context" aria-live="polite"><span>Qué significa</span><h4 data-name></h4><p data-description></p><p data-uso hidden></p></section>
           <details class="f1-quality-details"><summary>Disponibilidad y cobertura</summary><div data-quality></div></details>
         </aside>
-        <section class="f1-panel f1-exploration" aria-labelledby="f1-exploration-title">
+        <section class="f1-panel f1-exploration" data-focus-panel="2" aria-labelledby="f1-exploration-title">
           <div class="f1-exp-top">
+            <span class="f1-step-dot" data-step-dot="2">2</span>
             <h3 id="f1-exploration-title" data-chart-title tabindex="-1">Gráfico</h3>
+            <span class="f1-focus-pill" data-focus-pill="2">Observa aquí</span>
             <div class="f1-views" data-views></div>
           </div>
           <label class="f1-second" hidden>Segunda variable <select data-second></select></label>
@@ -73,9 +85,10 @@ window.SigadPhase1 = class {
           </div>
           <p class="f1-note" data-chart-note></p>
         </section>
-        <aside class="f1-panel f1-assist-rail" data-assist-rail hidden aria-label="Guía y evaluación">
+        <aside class="f1-panel f1-assist-rail" data-focus-panel="assist" data-assist-rail hidden aria-label="Guía y evaluación">
           <div class="f1-assist-head">
             <strong data-assist-title>Guía</strong>
+            <span class="f1-focus-pill" data-focus-pill="assist">Mira aquí</span>
             <button type="button" class="f3-btn-ghost f3-btn-sm" data-assist-close title="Ocultar panel">×</button>
           </div>
           <div class="f1-question-results">
@@ -86,10 +99,10 @@ window.SigadPhase1 = class {
           </div>
         </aside>
       </div>
-      <section class="f1-panel f1-question f1-question-bar" aria-labelledby="f1-question-title">
+      <section class="f1-panel f1-question f1-question-bar" data-focus-panel="3" aria-labelledby="f1-question-title">
         <form class="f1-form f1-form-horizontal">
           <div class="f1-form-field">
-            <label id="f1-question-title" class="f1-q-label">Pregunta de investigación</label>
+            <label id="f1-question-title" class="f1-q-label"><span class="f1-step-dot" data-step-dot="3">3</span> Pregunta de investigación <span class="f1-focus-pill" data-focus-pill="3">Escribe y evalúa aquí</span></label>
             <textarea name="pregunta" rows="1" aria-labelledby="f1-question-title" aria-describedby="f1-question-hint" required maxlength="4000" placeholder="Ej. ¿Cómo varían PM2.5 y PM10 entre 2013 y 2017? (qué quieres ver, variables y periodo)"></textarea>
             <span id="f1-question-hint" hidden>Incluye qué quieres conocer, las variables y el periodo o grupo.</span>
           </div>
@@ -104,11 +117,28 @@ window.SigadPhase1 = class {
     this.renderVariables(); this.renderQuality(); this.renderSession();
     this.$('.f1-form').addEventListener('submit', e => { e.preventDefault(); this.evaluate(); });
     this.host.addEventListener('input', e => {
-      if (e.target.matches('textarea') && !this.busy) this.startClock();
+      if (e.target.matches('textarea') && !this.busy) {
+        this.startClock();
+        this.setFocusStep(3);
+      }
     });
-    this.$('[data-help-button]').addEventListener('click', () => { this.assistOpen = true; this.action('ayuda'); });
-    this.$('[data-assist-close]').addEventListener('click', () => { this.assistOpen = false; this.syncAssistRail(); });
-    this.$('[data-assist-open]').addEventListener('click', () => { this.assistOpen = true; this.syncAssistRail(); });
+    this.$('.f1-form textarea').addEventListener('focus', () => this.setFocusStep(3));
+    this.host.querySelectorAll('[data-focus-panel]').forEach(panel => {
+      panel.addEventListener('pointerdown', () => {
+        const key = panel.dataset.focusPanel;
+        this.setFocusStep(key === 'assist' ? 'assist' : Number(key));
+      });
+    });
+    this.host.querySelectorAll('[data-goto-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const paso = Number(btn.dataset.gotoStep);
+        this.setFocusStep(paso);
+        if (paso === 3) this.$('.f1-form textarea')?.focus();
+      });
+    });
+    this.$('[data-help-button]').addEventListener('click', () => { this.assistOpen = true; this.setFocusStep('assist'); this.action('ayuda'); });
+    this.$('[data-assist-close]').addEventListener('click', () => { this.assistOpen = false; this.setFocusStep(3); this.syncAssistRail(); });
+    this.$('[data-assist-open]').addEventListener('click', () => { this.assistOpen = true; this.setFocusStep('assist'); this.syncAssistRail(); });
     this.$('[data-new]').addEventListener('click', () => this.action('nueva'));
     this.$('[data-verify]').addEventListener('click', () => this.action('nueva', { verificacion: true }));
     this.$('[data-continue]').addEventListener('click', () => {
@@ -122,14 +152,19 @@ window.SigadPhase1 = class {
     await this.ensureAdvanced();
   }
   stopClock() { clearTimeout(this.clock); this.clock = null; }
-  startClock() {
+  startClock(delay = 30000) {
     this.stopClock();
     if (!this.host.isConnected || this.session.completada || this.session.motor.nivel >= 4) return;
+    this.clockDeadline = performance.now() + delay;
+    if (document.getElementById('contexto')?.open) {
+      this.pendingDelay = delay;
+      return;
+    }
     this.clock = setTimeout(async () => {
       this.clock = null;
       if (!this.host.isConnected) return;
       if (!(await this.action('timeout'))) this.startClock();
-    }, 30000);
+    }, delay);
   }
   selectedVariables() {
     const c = this.session?.contexto;
@@ -175,6 +210,8 @@ window.SigadPhase1 = class {
       if (other) columns.push(other.columna);
     }
     await this.select(vista === 'comparacion' ? variable : columns[0] || variable, vista, null, columns);
+    this.interactedStep = Math.max(this.interactedStep, 2);
+    this.setFocusStep(2);
   }
   async toggleVariable(col) {
     if (this.busy) return;
@@ -182,7 +219,9 @@ window.SigadPhase1 = class {
     if (this.vista === 'comparacion' && v.rol === 'categoria') {
       const pool = this.chosenVars.length ? this.chosenVars : this.selectedVariables();
       const columns = pool.filter(c => this.compatible(c, 'comparacion', col));
-      await this.select(col, 'comparacion', null, columns); this.describe(v); return;
+      await this.select(col, 'comparacion', null, columns); this.describe(v);
+      this.interactedStep = Math.max(this.interactedStep, 1);
+      this.setFocusStep(1); return;
     }
     if (!this.compatible(col, this.vista)) { this.describe(v); return; }
     const columns = [...this.selectedVariables()], i = columns.indexOf(col);
@@ -190,6 +229,102 @@ window.SigadPhase1 = class {
     if (this.vista !== 'frecuencias') this.chosenVars = [...columns];
     await this.select(this.vista === 'comparacion' ? this.variable : columns[0] || this.variable, this.vista, null, columns);
     this.describe(v);
+    this.interactedStep = Math.max(this.interactedStep, 1);
+    this.setFocusStep(1);
+  }
+  setFocusStep(step) {
+    this.focusStep = step;
+    this.syncVisualFocus();
+  }
+  syncVisualFocus() {
+    const guideBar = this.$('[data-step-guide]');
+    const panels = this.host.querySelectorAll('[data-focus-panel]');
+    this.host.classList.add('f1-spotlight-on');
+    if (guideBar) guideBar.hidden = false;
+    const s = this.session;
+    const railVisible = !this.$('[data-assist-rail]')?.hidden;
+    let active = this.focusStep;
+    if (s?.completada && railVisible) active = 'assist';
+    const activeKey = String(active);
+
+    // Balance Pre (paso previo) · Actual (foco) · Post (siguiente paso)
+    let preKey = null;
+    let postKey = null;
+    let pulsePost = false;
+
+    if (active === 1) {
+      preKey = null;
+      postKey = '2';
+      pulsePost = this.interactedStep >= 1;
+    } else if (active === 2) {
+      preKey = '1';
+      postKey = '3';
+      pulsePost = this.interactedStep >= 2;
+    } else if (active === 3) {
+      preKey = '2';
+      postKey = railVisible ? 'assist' : null;
+      pulsePost = false;
+    } else if (active === 'assist') {
+      if (s?.completada) {
+        preKey = '3';
+        postKey = null;
+      } else if (s?.motor?.nivel === 3) {
+        const opcionesN3 = s.preguntas_exploradas ?? [];
+        const textoActual = (this.$('.f1-form [name=pregunta]')?.value || '').trim();
+        if (!opcionesN3.length) {
+          preKey = '2';
+          postKey = '1';
+          pulsePost = true;
+        } else {
+          preKey = '2';
+          postKey = '3';
+          pulsePost = Boolean(textoActual && opcionesN3.some(op => op.pregunta.trim() === textoActual));
+        }
+      } else if (s?.motor?.nivel === 2) {
+        const activasN2 = (s?.plan_lightva?.subtareas || []).filter(st => !st.motivo_invalidacion);
+        const n2Terminada = activasN2.length > 0 && activasN2.every(st => st.estado === 'completada');
+        preKey = '2';
+        postKey = '3';
+        pulsePost = n2Terminada;
+      } else {
+        preKey = '2';
+        postKey = '3';
+      }
+    }
+
+    panels.forEach(p => {
+      const key = p.dataset.focusPanel;
+      const isTarget = key === activeKey;
+      const isPre = key === preKey;
+      const isPost = key === postKey;
+      p.classList.toggle('is-focal-target', isTarget);
+      p.classList.toggle('is-focal-pre', isPre);
+      p.classList.toggle('is-focal-post', isPost);
+      p.classList.toggle('is-next-nudge', isPost && pulsePost);
+      p.classList.toggle('is-focal-dimmed', !isTarget && !isPre && !isPost);
+    });
+    this.host.querySelectorAll('[data-goto-step]').forEach(btn => {
+      const k = String(btn.dataset.gotoStep);
+      btn.classList.toggle('is-active', activeKey === k);
+      btn.classList.toggle('is-pre', preKey === k);
+      btn.classList.toggle('is-post', postKey === k);
+      btn.classList.toggle('is-next-nudge', postKey === k && pulsePost);
+    });
+    // Color-coding pista N2/N3 <-> variables en el panel izquierdo (Ozcelik et al., 2009)
+    const hintVars = new Set();
+    if (s?.motor?.nivel === 2 && !s?.completada && s?.plan_lightva?.subtareas) {
+      const activas = s.plan_lightva.subtareas.filter(st => !st.motivo_invalidacion);
+      const resueltas = new Set(activas.filter(st => st.estado === 'completada').map(st => st.id));
+      const actual = activas.find(st => !resueltas.has(st.id) && st.dependencias.every(id => resueltas.has(id)));
+      (actual?.variables || []).forEach(v => hintVars.add(v));
+    } else if (s?.motor?.nivel === 3 && !s?.completada) {
+      const textoActual = (this.$('.f1-form [name=pregunta]')?.value || '').trim();
+      const elegida = (s.preguntas_exploradas ?? []).find(op => op.pregunta.trim() === textoActual);
+      (elegida?.variables || []).forEach(v => hintVars.add(v));
+    }
+    this.host.querySelectorAll('[data-variable]').forEach(btn => {
+      btn.classList.toggle('is-hint-var', hintVars.has(btn.dataset.variable));
+    });
   }
   textNode(tag, text, className) {
     const node = document.createElement(tag); node.textContent = text;
@@ -208,7 +343,8 @@ window.SigadPhase1 = class {
       this.perfil.variables.filter(v => v.grupo === grupo).forEach(v => {
         const b = this.textNode('button', v.columna); b.type = 'button'; b.dataset.variable = v.columna;
         b.setAttribute('aria-pressed', String(this.selectedVariables().includes(v.columna) || (this.vista === 'comparacion' && v.columna === this.variable)));
-        b.title = `${v.nombre}. ${v.descripcion}`;
+        const ficha = diccionarioContexto.get(v.columna);
+        b.title = [ficha?.nombre || v.nombre, ficha?.significado || v.descripcion, ficha?.uso].filter(Boolean).join(' · ');
         b.addEventListener('mouseenter', () => this.describe(v));
         b.addEventListener('focus', () => this.describe(v));
         b.addEventListener('click', () => {
@@ -220,8 +356,12 @@ window.SigadPhase1 = class {
     this.describe(this.perfil.variables.find(v => v.columna === this.variable));
   }
   describe(v) {
-    this.$('[data-name]').textContent = `${v.columna} · ${v.nombre}`;
-    this.$('[data-description]').textContent = v.descripcion;
+    const ficha = diccionarioContexto.get(v.columna);
+    this.$('[data-name]').textContent = `${v.columna} · ${ficha?.nombre || v.nombre}`;
+    this.$('[data-description]').textContent = ficha?.significado || v.descripcion;
+    const uso = this.$('[data-uso]');
+    uso.hidden = !ficha?.uso;
+    uso.textContent = ficha?.uso ? '¿Para qué sirve? ' + ficha.uso : '';
   }
   renderQuality() {
     const p = this.perfil, host = this.$('[data-quality]'); host.replaceChildren();
@@ -288,9 +428,13 @@ window.SigadPhase1 = class {
     );
     if (hasAssistContent && this._lastAssistKey !== `${s.motor.nivel}|${s.completada}|${Boolean(s.resultado)}|${s.revision}`) {
       this._lastAssistKey = `${s.motor.nivel}|${s.completada}|${Boolean(s.resultado)}|${s.revision}`;
-      if (s.completada || s.resultado || s.motor.nivel >= 2) this.assistOpen = true;
+      if (s.completada || s.resultado || s.motor.nivel >= 2) {
+        this.assistOpen = true;
+        this.focusStep = 'assist';
+      }
     }
     this.syncAssistRail(hasAssistContent);
+    this.syncVisualFocus();
     this.callbacks.onState(s);
   }
   syncAssistRail(hasContent = null) {
@@ -331,29 +475,71 @@ window.SigadPhase1 = class {
     const opciones = s.preguntas_exploradas ?? [];
     const input = this.$('.f1-form [name=pregunta]');
     if (!opciones.length) {
-      host.append(this.textNode('p', 'Selecciona variables en el gráfico para ver opciones.'));
+      host.append(this.textNode('p', 'Haz clic en una o más variables a la izquierda para generar preguntas comparables.', 'f1-n3-guide'));
       return;
     }
+    const yaElegida = opciones.some(op => input.value.trim() === op.pregunta.trim());
+    host.append(this.textNode(
+      'p',
+      yaElegida
+        ? '✓ Pregunta copiada abajo. Ahora pulsa «Evaluar pregunta».'
+        : '1. Elige una alternativa aquí  →  2. Evalúala abajo.',
+      'f1-n2-progress' + (yaElegida ? ' is-done' : '')
+    ));
     const grid = document.createElement('div');
-    grid.className = 'f1-option-grid f1-option-list';
-    for (const opcion of opciones) {
+    grid.className = 'f1-option-grid f1-option-list f1-n3-grid';
+    opciones.forEach((opcion, idx) => {
+      const selected = input.value.trim() === opcion.pregunta.trim();
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'f1-option f1-option-card';
-      if (input.value.trim() === opcion.pregunta.trim()) card.classList.add('is-selected');
-      card.append(this.textNode('span', opcion.pregunta, 'f1-option-text'));
+      card.className = 'f1-option f1-option-card f1-n3-card' + (selected ? ' is-selected' : '');
+      const top = document.createElement('div');
+      top.className = 'f1-n3-card-head';
+      top.append(
+        this.textNode('span', `Opción ${idx + 1}`, 'f1-n3-tag'),
+        this.textNode('span', selected ? '✓ Elegida' : 'Usar →', 'f1-n3-cta')
+      );
+      card.append(top, this.textNode('span', opcion.pregunta, 'f1-option-text'));
       if (opcion.variables?.length) {
-        card.append(this.textNode('small', opcion.variables.join(', '), 'f1-option-meta'));
+        card.append(this.textNode('small', `Variables: ${opcion.variables.join(', ')}`, 'f1-option-meta f1-n2-vars'));
       }
       card.addEventListener('click', () => {
-        grid.querySelectorAll('.f1-option-card').forEach(el => el.classList.remove('is-selected'));
+        grid.querySelectorAll('.f1-n3-card').forEach(el => {
+          el.classList.remove('is-selected');
+          const cta = el.querySelector('.f1-n3-cta');
+          if (cta) cta.textContent = 'Usar →';
+        });
         card.classList.add('is-selected');
+        const cta = card.querySelector('.f1-n3-cta');
+        if (cta) cta.textContent = '✓ Elegida';
+        const prog = host.querySelector('.f1-n2-progress');
+        if (prog) {
+          prog.textContent = '✓ Pregunta copiada abajo. Ahora pulsa «Evaluar pregunta».';
+          prog.classList.add('is-done');
+        }
         input.value = opcion.pregunta;
-        input.focus();
+        // Mantener foco ACTUAL en las opciones para comparar tranquilo; POST (abajo) pulsa suave
+        this.setFocusStep('assist');
         this.startClock();
+        // Vinculación visual (Brushing & Linking): sincronizar gráfico a la vista y variables de la pregunta elegida
+        if (opcion.vista && opcion.variables?.length) {
+          const sameView = this.vista === opcion.vista;
+          const curVars = this.selectedVariables();
+          const sameVars = curVars.length === opcion.variables.length
+            && opcion.variables.every(v => curVars.includes(v));
+          if (!sameView || !sameVars) {
+            const principal = opcion.variables[0];
+            const sec = opcion.variables[1] || null;
+            this.select(principal, opcion.vista, sec, opcion.variables).then(() => {
+              this.setFocusStep('assist');
+            });
+          } else if (this.chart) {
+            this.drawChart();
+          }
+        }
       });
       grid.append(card);
-    }
+    });
     host.append(grid);
   }
   renderLightVA() {
@@ -384,30 +570,41 @@ window.SigadPhase1 = class {
     const terminada = activas.length > 0 && completadas.length === activas.length;
 
     const list = document.createElement('div');
-    list.className = 'f3-plan-list';
-    activas.forEach(step => {
+    list.className = 'f3-plan-list f1-n2-steps';
+    const progreso = this.textNode(
+      'p',
+      terminada
+        ? `✓ ${completadas.length} de ${activas.length} pasos revisados — ¡ya puedes escribir tu pregunta abajo!`
+        : `Paso ${Math.min(completadas.length + 1, activas.length)} de ${activas.length} · Orientación`,
+      'f1-n2-progress' + (terminada ? ' is-done' : '')
+    );
+    host.append(progreso);
+    activas.forEach((step, idx) => {
       const done = resueltas.has(step.id);
       const isCur = actual && actual.id === step.id;
       const card = document.createElement('section');
-      card.className = 'f3-plan-step' + (done ? ' is-done' : '') + (isCur ? ' is-active' : '');
+      card.className = 'f3-plan-step f1-n2-step'
+        + (done ? ' is-done' : '')
+        + (isCur ? ' is-active' : '')
+        + (!done && !isCur ? ' is-upcoming' : '');
       const head = document.createElement('div');
       head.className = 'f3-plan-step-head';
       head.append(
-        this.textNode('span', step.proposito),
-        done ? this.textNode('span', '✓', 'f3-check-tag')
-          : this.textNode('span', isCur ? 'Ahora' : 'Pend.', 'f3-go-tag')
+        this.textNode('span', `${idx + 1}. ${step.proposito}`),
+        done ? this.textNode('span', '✓ Listo', 'f3-check-tag')
+          : this.textNode('span', isCur ? 'Ahora' : 'Luego', 'f3-go-tag')
       );
       card.append(head);
 
       if (isCur) {
-        card.append(this.textNode('p', step.intervencion, 'f1-note'));
+        card.append(this.textNode('p', step.intervencion, 'f1-note f1-n2-cue'));
         if (step.variables.length) {
-          card.append(this.textNode('span', `Variables: ${step.variables.join(', ')}`, 'f3-plan-step-vars'));
+          card.append(this.textNode('span', `Mira en el gráfico: ${step.variables.join(', ')}`, 'f3-plan-step-vars f1-n2-vars'));
         }
         const acciones = document.createElement('div');
         acciones.className = 'f1-actions f1-orientation-actions';
         acciones.style.marginTop = '6px';
-        const listo = this.textNode('button', '✓ Revisado', 'f3-btn-primary f3-btn-sm');
+        const listo = this.textNode('button', '✓ Ya lo revisé', 'f3-btn-primary f3-btn-sm f1-n2-confirm');
         listo.type = 'button';
         listo.addEventListener('click', async () => {
           await this.action('completar_subtarea', {
@@ -425,11 +622,14 @@ window.SigadPhase1 = class {
     host.append(list);
 
     if (terminada) {
-      const escribir = this.textNode('button', 'Escribir mi pregunta →', 'f3-btn-primary f3-btn-sm');
+      const escribir = this.textNode('button', 'Ir a escribir mi pregunta ↓', 'f3-btn-primary f3-btn-sm f1-n2-write');
       escribir.type = 'button';
       escribir.style.marginTop = '8px';
       escribir.dataset.writeQuestion = '';
-      escribir.addEventListener('click', () => this.$('.f1-form [name=pregunta]').focus());
+      escribir.addEventListener('click', () => {
+        this.setFocusStep(3);
+        this.$('.f1-form [name=pregunta]').focus();
+      });
       host.append(escribir);
     }
   }
@@ -565,8 +765,12 @@ window.SigadPhase1 = class {
     if (this.busy) return false;
     let success = false;
     this.setBusy(true); this.$('[data-error]').textContent = '';
+    if (accion === 'ayuda') {
+      const ayuda = this.$('[data-help-button]');
+      ayuda.textContent = 'Preparando ayuda…';
+    }
     try {
-      this.session = await this.request('accion', { accion, revision: this.session.revision, ...extra });
+      this.session = await this.request('accion', { accion, revision: this.session.revision, incluir_apoyo: true, ...extra });
       if (accion === 'nueva') {
         this.$('.f1-form').reset();
         this.$('[data-feedback]').replaceChildren();
@@ -575,7 +779,13 @@ window.SigadPhase1 = class {
       if (['ayuda', 'timeout', 'nueva', 'contexto', 'completar_subtarea'].includes(accion)) this.startClock();
       success = true;
     } catch (e) { await this.handleError(e); }
-    finally { if (this.host.isConnected) { this.setBusy(false); this.renderSession(); } }
+    finally {
+      if (this.host.isConnected) {
+        this.setBusy(false);
+        if (accion === 'ayuda') this.$('[data-help-button]').textContent = 'Ayuda';
+        this.renderSession();
+      }
+    }
     if (success && (!this.session.lightva || this.session.motor.nivel === 2)) {
       await this.ensureAdvanced();
     }
@@ -797,5 +1007,112 @@ window.SigadPhase1 = class {
     svg.append('g').attr('transform',`translate(${x0},0)`).call(d3.axisLeft(y).ticks(4));
     svg.append('text').attr('x',x0).attr('y',13).text(['evolucion','ciclicidad','distribucion','frecuencias','comparacion'].includes(chart.vista) ? ylabel : `${ylabel} · unidades del dataset`);
     svg.append('text').attr('x',(x0+x1)/2).attr('y',h-4).attr('text-anchor','middle').text(xlabel);
+
+    // Anotaciones visuales en el gráfico (puntos y zonas clave) solo en guiado N3/N4 (Brushing & Linking)
+    const esControl = window.SIGAD_CONFIG?.modo === 'control' || this.session?.modo_sesion === 'control';
+    const nivelActual = this.session?.motor?.nivel ?? 1;
+    if (!panel && !esControl && nivelActual >= 3) {
+      this.drawGuidedAnnotations(svg, chart, { x, y, x0, x1, y0, y1, d3 });
+    }
+  }
+  drawGuidedAnnotations(svg, chart, { x, y, x0, x1, y0, y1, d3 }) {
+    const puntos = chart.puntos || [];
+    if (!puntos.length) return;
+    const g = svg.append('g').attr('class', 'f1-visual-cues').attr('pointer-events', 'none');
+    const focal = '#ea580c';
+    const preCol = '#0f766e';
+    const badge = (cx, cy, texto, color = focal) => {
+      const tx = Math.max(x0 + 48, Math.min(x1 - 54, cx));
+      const ty = Math.max(y1 + 14, cy - 12);
+      const pill = g.append('g');
+      const t = pill.append('text')
+        .attr('x', tx).attr('y', ty)
+        .attr('text-anchor', 'middle')
+        .attr('fill', '#ffffff')
+        .attr('font-size', '11px')
+        .attr('font-weight', '700')
+        .text(texto);
+      const bb = t.node().getBBox();
+      pill.insert('rect', 'text')
+        .attr('x', bb.x - 6).attr('y', bb.y - 2)
+        .attr('width', bb.width + 12).attr('height', bb.height + 4)
+        .attr('rx', 5).attr('fill', color).attr('opacity', 0.94);
+    };
+
+    if (chart.vista === 'evolucion') {
+      const series = (chart.series || [{ variable: chart.variable, puntos }]).map(s => ({
+        ...s, values: s.puntos.filter(p => p.valor !== null).map(p => ({ ...p, date: new Date(p.fecha) })),
+      }));
+      const s0 = series[0];
+      if (!s0?.values?.length) return;
+      const normalized = series.length > 1;
+      const vals = s0.values;
+      const valNum = p => {
+        if (!normalized) return p.valor;
+        const arr = vals.map(v => v.valor);
+        const lo = d3.min(arr), hi = d3.max(arr);
+        return hi === lo ? 0 : (p.valor - lo) / (hi - lo);
+      };
+      const maxP = vals.reduce((a, b) => (b.valor > a.valor ? b : a));
+      const minP = vals.reduce((a, b) => (b.valor < a.valor ? b : a));
+      const avg = d3.mean(vals, valNum);
+      // Línea de referencia promedio
+      g.append('line')
+        .attr('x1', x0).attr('x2', x1).attr('y1', y(avg)).attr('y2', y(avg))
+        .attr('stroke', focal).attr('stroke-width', 1.4).attr('stroke-dasharray', '5,4').attr('opacity', 0.75);
+      // Pico máximo (naranja focal)
+      const mx = x(maxP.date), my = y(valNum(maxP));
+      g.append('circle').attr('cx', mx).attr('cy', my).attr('r', 9).attr('fill', focal).attr('opacity', 0.22);
+      g.append('circle').attr('cx', mx).attr('cy', my).attr('r', 4.5).attr('fill', focal).attr('stroke', '#fff').attr('stroke-width', 1.5);
+      badge(mx, my, `Pico máx: ${maxP.valor.toFixed(1)} (${maxP.fecha.slice(0, 7)})`, focal);
+      // Mínimo (verde petróleo)
+      const nx = x(minP.date), ny = y(valNum(minP));
+      g.append('circle').attr('cx', nx).attr('cy', ny).attr('r', 8).attr('fill', preCol).attr('opacity', 0.2);
+      g.append('circle').attr('cx', nx).attr('cy', ny).attr('r', 4).attr('fill', preCol).attr('stroke', '#fff').attr('stroke-width', 1.5);
+      badge(nx, Math.min(y0 - 6, ny + 24), `Mín: ${minP.valor.toFixed(1)}`, preCol);
+    } else if (chart.vista === 'distribucion') {
+      const top = puntos.reduce((a, b) => (b.n > a.n ? b : a));
+      const bx = x(top.desde) + 1, bw = Math.max(4, x(top.hasta) - x(top.desde) - 2), by = y(top.n);
+      g.append('rect').attr('x', bx).attr('y', by).attr('width', bw).attr('height', y0 - by)
+        .attr('fill', focal).attr('opacity', 0.85).attr('stroke', '#9a3412').attr('stroke-width', 1.5);
+      badge(bx + bw / 2, by, `Zona mayor: ${top.desde.toFixed(0)}–${top.hasta.toFixed(0)} (${top.n} reg.)`, focal);
+    } else if (chart.vista === 'ciclicidad') {
+      const top = puntos.reduce((a, b) => (b.valor > a.valor ? b : a));
+      const cw = (x1 - x0) / 24, ch = (y0 - y1) / 12;
+      const rx = x(top.hora - 0.5), ry = y(top.mes - 0.5);
+      g.append('rect').attr('x', rx - 1).attr('y', ry - 1).attr('width', cw + 1.5).attr('height', ch + 1.5)
+        .attr('fill', 'none').attr('stroke', focal).attr('stroke-width', 2.5).attr('rx', 2);
+      badge(rx + cw / 2, ry, `Pico: Mes ${top.mes}, ${top.hora}:00 (${top.valor.toFixed(1)})`, focal);
+    } else if (chart.vista === 'variabilidad') {
+      const top = puntos.reduce((a, b) => (b.mediana > a.mediana ? b : a));
+      const bw = (x1 - x0) / 12 * 0.65;
+      g.append('rect').attr('x', x(top.mes) - bw / 2).attr('y', y(top.q3)).attr('width', bw)
+        .attr('height', Math.max(2, y(top.q1) - y(top.q3)))
+        .attr('fill', focal).attr('opacity', 0.72).attr('stroke', '#9a3412').attr('stroke-width', 1.5);
+      badge(x(top.mes), y(top.q3), `Mayor mediana: Mes ${top.mes} (${top.mediana.toFixed(1)})`, focal);
+    } else if (['frecuencias', 'comparacion'].includes(chart.vista)) {
+      const counts = chart.vista === 'frecuencias';
+      const val = d => (counts ? d.n : d.valor);
+      const top = puntos.reduce((a, b) => (val(b) > val(a) ? b : a));
+      const bx = x(top.categoria), by = y(Math.max(0, val(top)));
+      g.append('rect').attr('x', bx).attr('y', by).attr('width', x.bandwidth())
+        .attr('height', Math.abs(y(val(top)) - y(0)))
+        .attr('fill', focal).attr('opacity', 0.88).attr('stroke', '#9a3412').attr('stroke-width', 1.5);
+      badge(bx + x.bandwidth() / 2, by, `Mayor: ${top.categoria} (${counts ? top.n : val(top).toFixed(1)})`, focal);
+    } else if (chart.vista === 'relaciones') {
+      // Tendencia visual lineal exploratoria (OLS simple) sobre la nube de puntos
+      const mx = d3.mean(puntos, d => d.x), my = d3.mean(puntos, d => d.y);
+      const num = d3.sum(puntos, d => (d.x - mx) * (d.y - my));
+      const den = d3.sum(puntos, d => (d.x - mx) ** 2);
+      if (den > 0) {
+        const slope = num / den, intercept = my - slope * mx;
+        const [xMin, xMax] = x.domain();
+        g.append('line')
+          .attr('x1', x(xMin)).attr('y1', y(slope * xMin + intercept))
+          .attr('x2', x(xMax)).attr('y2', y(slope * xMax + intercept))
+          .attr('stroke', focal).attr('stroke-width', 2.4).attr('stroke-dasharray', '6,4');
+        badge((x0 + x1) / 2, y1 + 18, slope >= 0 ? 'Tendencia creciente' : 'Tendencia decreciente', focal);
+      }
+    }
   }
 };

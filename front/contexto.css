@@ -1,0 +1,42 @@
+#barra-datos { display:flex; flex:none; align-items:center; justify-content:space-between; margin-bottom:6px }
+#ver-datos { background:transparent; border:0; color:#09665d; font-family:inherit; font-size:13px; font-weight:700; padding:5px 0; cursor:pointer }
+#ver-datos::before { content:"ⓘ"; margin-right:6px }
+#ver-datos:hover { text-decoration:underline }
+body:has(#contexto[open]) { overflow:hidden }
+#contexto {
+  --borde:clamp(18px,4vw,36px);
+  width:min(730px,94vw); max-width:none; max-height:92dvh; padding:0; margin:auto;
+  border:0; border-radius:22px; color:#183642; box-shadow:0 22px 80px #031e3440;
+  font-size:15px; line-height:1.5; overflow:hidden; overflow-wrap:anywhere;
+}
+#contexto[open] { display:flex; flex-direction:column }
+#contexto::backdrop { background:#102a39ce; backdrop-filter:blur(6px) }
+#contexto .ctx-scroll { overflow:auto; overscroll-behavior:contain }
+#contexto header { padding:24px var(--borde); background:linear-gradient(115deg,#103749,#086559); color:white }
+#contexto small { font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#a4f1d6 }
+#contexto h2 { font-size:clamp(24px,4vw,32px); line-height:1.14; margin:10px 0; color:white; letter-spacing:-.03em }
+#contexto p { margin:4px 0 0; color:inherit }
+#ctx-cifras { display:flex; flex-wrap:wrap; gap:10px 28px; border-top:1px solid #ffffff40; margin:18px 0 0; padding-top:14px }
+#ctx-cifras dt { font-size:12px; color:#bfebe4 }
+#ctx-cifras dd { margin:0; font-weight:700; font-variant-numeric:tabular-nums }
+#contexto .ctx-cuerpo { padding:4px var(--borde) 20px }
+#contexto h3 { font-size:16px; margin:16px 0 4px; color:#103749 }
+#ctx-grupos, #ctx-variables { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 }
+#contexto [role=group] button { font:inherit; font-weight:650; font-size:13px; cursor:pointer; padding:8px 12px; border-radius:9px; border:1px solid #cedee1; background:white; color:#244658; max-width:100% }
+#contexto [role=group] button:hover { border-color:#087567 }
+#ctx-grupos button[aria-pressed=true] { background:#153e50; color:white; border-color:#153e50 }
+#ctx-variables button[aria-pressed=true] { color:#065347; background:#cefaed; border-color:#078576 }
+#ctx-ficha { background:#f1f7fa; border-radius:14px; padding:16px 18px; border:1px solid #d7e8ec }
+#ctx-ficha h4 { font-size:19px; margin:0; color:#123f50 }
+#ctx-aplicacion { color:#075e53; padding-left:12px; border-left:3px solid #13ac91; margin-top:12px }
+.f1-clean-host .f1-variables .f1-context p[data-uso] { border-left:3px solid #13ac91; padding-left:7px; margin-top:8px; color:#075e53 }
+#contexto aside { margin-top:18px; padding:12px 16px; background:#e6f7f1; border-radius:12px; color:#12564b }
+#contexto strong { display:block }
+#contexto footer { flex:none; display:flex; justify-content:flex-end; border-top:1px solid #dae5eb; padding:14px var(--borde) }
+#ctx-continuar { background:#07685b; color:white; font-size:15px; border:none; border-radius:10px; font-weight:700; padding:13px 20px; cursor:pointer }
+#ctx-continuar:hover { background:#08493f }
+@media(max-width:540px) {
+  #contexto { font-size:14px; max-height:96dvh }
+  #ctx-continuar { width:100% }
+  #ctx-cifras { gap:8px 18px }
+}

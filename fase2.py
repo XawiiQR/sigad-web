@@ -995,13 +995,20 @@ def registrar_fase2(app, evaluar, generar, recomendar=None):
                     mode=s.get('modo_sesion', 'entrenamiento'),
                 )
             s['revision'] += 1
-            return jsonify(estado(s))
+            if not (datos.get('incluir_apoyo') is True and accion == 'ayuda'
+                    and s['modo_sesion'] == 'entrenamiento' and s['motor'].nivel in (2, 3)):
+                return jsonify(estado(s))
+            revision = s['revision']
+        return generar_guia({'revision': revision})
 
     @app.post('/api/fase2/apoyo')
     def apoyo_f2():
         datos = request.get_json(silent=True)
         if not isinstance(datos, dict):
             return jsonify(error='Solicitud inválida.'), 400
+        return generar_guia(datos)
+
+    def generar_guia(datos):
         with lock:
             try:
                 s = recuperar()
@@ -1034,7 +1041,7 @@ def registrar_fase2(app, evaluar, generar, recomendar=None):
             else:
                 apoyo = validar_apoyo(generar(contexto), grado,
                                       [v['columna'] for v in s['contexto']['variables']])
-                apoyo['origen'] = 'lightva_groq'
+                apoyo['origen'] = app.config.get('ORIGEN_APOYO_F2', 'lightva_groq')
         except Exception as error:
             codigo, mensaje = error_evaluacion(error, 'apoyo')
             status = estado_http_proveedor(error)

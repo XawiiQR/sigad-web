@@ -1,0 +1,27 @@
+{
+  "titulo": "¿Cómo cambia el aire que respiramos?",
+  "descripcion": "En la estación de Wanshouxigong se registraron cada hora partículas y gases presentes en el aire, junto con las condiciones meteorológicas.",
+  "unidad": "Una fila reúne las mediciones de una hora en la estación. Una celda vacía indica que falta el dato, y no equivale a cero.",
+  "importancia": "El monitoreo permite identificar momentos que requieren atención y aporta evidencia para tomar decisiones sobre la calidad del aire.",
+  "factores": "Las emisiones del transporte y la industria, el clima y las estaciones del año podrían influir. Este archivo incluye mediciones del tiempo, pero no registra directamente el tráfico ni la actividad industrial.",
+  "columnas": {
+    "PM2.5": ["Partículas y gases", "Partículas finas", "Son partículas de hasta 2,5 micrómetros, mucho más pequeñas que el grosor de un cabello. El valor indica cuánto de este material hay en el aire.", "Permite detectar episodios de contaminación por partículas que no distingues a simple vista."],
+    "PM10": ["Partículas y gases", "Partículas inhalables", "Mide la concentración de partículas de hasta 10 micrómetros, entre ellas polvo fino en suspensión.", "Sirve para reconocer cuándo se acumula más material suspendido en el aire."],
+    "SO2": ["Partículas y gases", "Dióxido de azufre", "Indica cuánto hay de este gas que puede liberarse al quemar combustibles con azufre.", "Permite vigilar episodios de concentración elevada de este gas sin atribuirlos a una fuente concreta."],
+    "NO2": ["Partículas y gases", "Dióxido de nitrógeno", "Mide un gas que puede producirse en la combustión, por ejemplo en motores de vehículos.", "Ayuda a seguir la contaminación asociada a procesos de combustión. Por sí solo no indica cuántos vehículos circularon."],
+    "CO": ["Partículas y gases", "Monóxido de carbono", "Mide un gas sin color ni olor que se forma cuando un combustible no se quema por completo.", "Permite identificar aumentos que pasarían inadvertidos si solo observaras el aire."],
+    "O3": ["Partículas y gases", "Ozono a nivel del suelo", "Mide el ozono presente en el aire cercano al suelo. Puede formarse cuando la luz solar favorece reacciones entre otros contaminantes.", "Sirve para vigilar un contaminante que puede formarse en el propio aire."],
+    "TEMP": ["Meteorología", "Temperatura del aire", "Indica qué tan frío o caliente estaba el aire al medirlo.", "Permite distinguir periodos cálidos y fríos a partir de mediciones reales."],
+    "PRES": ["Meteorología", "Presión atmosférica", "Es la fuerza que ejerce el aire sobre una superficie por unidad de área.", "Sus cambios ayudan a reconocer el paso de distintos sistemas meteorológicos."],
+    "DEWP": ["Meteorología", "Punto de rocío", "Es la temperatura a la que el aire tendría que enfriarse para que el vapor de agua empiece a condensarse, como las gotas sobre un vaso frío.", "Permite distinguir aire más húmedo de aire más seco. Un punto de rocío mayor indica más vapor de agua."],
+    "RAIN": ["Meteorología", "Precipitación", "Indica la cantidad de precipitación registrada durante el intervalo de medición.", "Sirve para distinguir una hora sin lluvia registrada (0) de una hora sin medición (celda vacía)."],
+    "wd": ["Meteorología", "Dirección del viento", "Indica de dónde viene el viento. Por ejemplo, W significa que llega desde el oeste.", "Ayuda a ubicar la dirección desde la que pudo llegar el aire a la estación."],
+    "WSPM": ["Meteorología", "Velocidad del viento", "Indica qué tan rápido se desplaza el aire.", "Permite distinguir momentos de calma de otros con viento intenso."],
+    "year": ["Fecha y hora", "Año", "Indica el año en que se tomó la medición.", "Sirve para ordenar periodos largos y saber qué años abarca el estudio."],
+    "month": ["Fecha y hora", "Mes", "Es el mes de la medición, del 1 (enero) al 12 (diciembre).", "Permite reunir mediciones de la misma época del año."],
+    "day": ["Fecha y hora", "Día del mes", "Indica el número de día dentro del mes.", "Junto con el mes y el año, permite localizar lo ocurrido en una fecha concreta."],
+    "hour": ["Fecha y hora", "Hora", "Indica la hora del registro en formato de 0 a 23. El 0 corresponde a la medianoche.", "Sirve para distinguir mediciones de la madrugada, la mañana, la tarde o la noche."],
+    "No": ["Identificación", "Número de registro", "Es el número asignado a una fila del archivo.", "Sirve para localizar una observación y revisarla en el archivo original."],
+    "station": ["Identificación", "Estación de medición", "Identifica el lugar donde se registraron los datos.", "Permite delimitar el alcance del estudio. Aquí las mediciones corresponden a una sola estación."]
+  }
+}

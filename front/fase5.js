@@ -121,6 +121,11 @@ window.SigadPhase5 = class {
         }),
       });
       this.session = estado;
+      if (!estado.completada) {
+        const revisar = ['respuesta', 'evidencia', 'limitaciones', 'rigor'].findIndex(
+          k => estado.resultado?.criterios?.[k]?.puntuacion < 2);
+        this.pasoConclusion = revisar < 0 ? 0 : revisar;
+      }
       this.pendingEval = null;
       this.railTab = 'evaluacion';
       this.callbacks.onHistory?.(`Fase 5: conclusión ${estado.completada ? 'aprobada' : 'evaluada'}; BKT actualizado`);
@@ -142,14 +147,20 @@ window.SigadPhase5 = class {
     }
   }
 
+  async prepararInforme() {
+    const base = window.SIGAD_API_BASE ?? '';
+    const r = await fetch(`${base}/api/fase5/reporte`, {
+      headers: { 'X-SiGAD-Practica': location.pathname, 'X-SiGAD-Phase5': this.session.sesion },
+    });
+    if (!r.ok || !r.headers.get('content-type')?.includes('text/html')) {
+      throw Error('No se pudo preparar el informe.');
+    }
+    return r.blob();
+  }
+
   async downloadReport() {
     try {
-      const base = window.SIGAD_API_BASE ?? '';
-      const r = await fetch(`${base}/api/fase5/reporte`, {
-        headers: { 'X-SiGAD-Practica': location.pathname, 'X-SiGAD-Phase5': this.session.sesion },
-      });
-      if (!r.ok) throw Error('No se pudo generar el reporte.');
-      const url = URL.createObjectURL(await r.blob());
+      const url = URL.createObjectURL(await this.prepararInforme());
       const a = this.node('a');
       a.href = url;
       a.download = 'reporte_sigad_ppdac.html';
@@ -167,20 +178,38 @@ window.SigadPhase5 = class {
     card.append(n('strong', ev.titulo));
     if (ev.nota) card.append(n('p', ev.nota));
     const lista = n('dl');
-    const agregar = (nombre, valor) => {
-      if (valor != null && valor !== '') lista.append(n('dt', nombre), n('dd', String(valor)));
+    const chipsCifras = [];
+    const agregar = (nombre, valor, textoChip = null) => {
+      if (valor != null && valor !== '') {
+        lista.append(n('dt', nombre), n('dd', String(valor)));
+        chipsCifras.push([nombre, String(valor), textoChip || `${nombre}: ${valor}`]);
+      }
     };
     const c = ev.cifras || {};
-    if (c.inicio && c.fin) agregar('Periodo', c.inicio + ' a ' + c.fin);
-    agregar('Media más alta · ' + (c.pico_periodo || c.mayor_media_grupo || ''), c.pico_valor ?? c.mayor_media_valor);
-    agregar('Media más baja · ' + (c.min_periodo || c.menor_media_grupo || ''), c.min_valor ?? c.menor_media_valor);
-    agregar('Cambio neto', c.cambio_neto);
-    agregar('Media', c.media);
-    agregar('Mediana', c.mediana);
-    agregar('Pearson (r)', c.pearson_r);
-    agregar('Spearman (ρ)', c.spearman_rho);
-    agregar('Pares de datos', c.pares_validos);
+    if (c.inicio && c.fin) agregar('Periodo', c.inicio + ' a ' + c.fin, `el periodo ${c.inicio} a ${c.fin}`);
+    agregar('Media más alta · ' + (c.pico_periodo || c.mayor_media_grupo || ''), c.pico_valor ?? c.mayor_media_valor,
+      `media más alta de ${c.pico_valor ?? c.mayor_media_valor} en ${c.pico_periodo || c.mayor_media_grupo || 'el pico'}`);
+    agregar('Media más baja · ' + (c.min_periodo || c.menor_media_grupo || ''), c.min_valor ?? c.menor_media_valor,
+      `media más baja de ${c.min_valor ?? c.menor_media_valor} en ${c.min_periodo || c.menor_media_grupo || 'el mínimo'}`);
+    agregar('Cambio neto', c.cambio_neto, `un cambio de ${c.cambio_neto}`);
+    agregar('Media', c.media, `media de ${c.media}`);
+    agregar('Mediana', c.mediana, `mediana de ${c.mediana}`);
+    agregar('Pearson (r)', c.pearson_r, `correlación de Pearson r = ${c.pearson_r}`);
+    agregar('Spearman (ρ)', c.spearman_rho, `correlación de Spearman ρ = ${c.spearman_rho}`);
+    agregar('Pares de datos', c.pares_validos, `${c.pares_validos} registros válidos`);
     if (lista.children.length) card.append(lista);
+    if (!this.session?.completada && chipsCifras.length) {
+      const insertWrap = n('div', null, 'f5-insert-chips');
+      insertWrap.append(n('small', '👆 Clic para insertar cifra en tu conclusión:'));
+      const row = n('div', null, 'f5-ev-chips');
+      chipsCifras.slice(0, 5).forEach(([etq, val, frase]) => {
+        const b = this.button(`+ ${etq.split(' · ')[0]}: ${val}`, () => this.insertarCifraEnEditor(frase), 'f5-insert-chip');
+        b.title = 'Inserta esta cifra verificada en tu conclusión';
+        row.append(b);
+      });
+      insertWrap.append(row);
+      card.append(insertWrap);
+    }
     const puntos = ev.grafico?.puntos?.filter(p => p.periodo && p.media != null);
     const grupos = ev.grafico?.grupos || ev.grupos;
     const intervalos = ev.grafico?.histograma;
@@ -255,23 +284,43 @@ window.SigadPhase5 = class {
       '¿Para qué grupos o fechas es válida tu respuesta?',
     ];
     return [
-      ['respuesta_directa', '1. Respuesta', 'Resume lo que descubriste en una frase.', preguntas[0],
-        'Observé que…', 'La biblioteca prestó más libros en mayo que en abril.'],
-      ['respaldo_evidencia', '2. Cifras', 'Une cada valor con lo que representa en una misma frase.', preguntas[1],
-        'Los datos muestran que…', 'En abril prestó 80 libros y en mayo prestó 110.'],
-      ['limitaciones', '3. Límite', 'Explica qué falta en tus datos y qué te impide saber.', preguntas[2],
-        'Solo tengo datos de…, por eso no puedo saber si…', 'Solo tenemos dos meses de registros, así que no sabemos si el aumento continuó.'],
-      ['alcance_no_causal', '4. Alcance', 'Indica qué casos describe tu conclusión. Evita suponer causas.', preguntas[3],
-        'Mi conclusión se aplica a…', 'La comparación se aplica a los préstamos de esta biblioteca durante abril y mayo.'],
+      ['respuesta_directa', '¿Qué descubriste?', 'Responde a tu pregunta inicial con una frase.', preguntas[0],
+        'En los datos observé que ', 'La biblioteca prestó más libros en mayo que en abril.'],
+      ['respaldo_evidencia', '¿Cómo lo sabes?', 'Usa cifras de tus hallazgos y explica qué representan.', preguntas[1],
+        'Los datos muestran que ', 'En abril prestó 80 libros y en mayo prestó 110.'],
+      ['limitaciones', '¿Qué te faltó conocer?', 'Explica qué quedó sin saber y por qué. Puede faltar información sobre otras fechas, lugares o mediciones.', preguntas[2],
+        'Con estos datos no puedo saber si ', 'Solo tenemos dos meses de registros, así que no sabemos si el aumento continuó.'],
+      ['alcance_no_causal', '¿A qué casos se aplica tu respuesta?', 'Di qué lugar, grupo o periodo puedes describir. Evita asegurar que algo causó el resultado.', preguntas[3],
+        'Mi respuesta se aplica a ', 'Esta comparación describe los préstamos de esta biblioteca en abril y mayo, sin explicar la causa del cambio.'],
     ];
+  }
+
+  insertarCifraEnEditor(frase) {
+    const clave = this.activeFieldKey || 'respaldo_evidencia';
+    const ta = this.host?.querySelector(`textarea[name="${clave}"]`)
+      || this.host?.querySelector('textarea[name="respaldo_evidencia"]');
+    if (!ta || ta.disabled) return;
+    const actual = ta.value;
+    const sep = actual && !actual.endsWith(' ') ? ' ' : '';
+    if ((actual + sep + frase).length > ta.maxLength) return;
+    ta.value = actual + sep + frase;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    this.focusStep = 2;
+    this.syncVisualFocusF5();
+    ta.focus();
   }
 
   conclusionCompleta(s) {
     const n = this.node.bind(this);
+    const control = this.isControlMode();
+    this.host.classList.toggle('f1-spotlight-on', !control);
+    if (!this.focusStep) this.focusStep = 2;
     const vista = n('div', null, 'f5-escritura f5-completa');
     const cabecera = n('header');
     cabecera.append(n('strong', 'Tu pregunta inicial'), n('h2', s.objetivo?.pregunta));
     const editor = n('section');
+    editor.dataset.focusPanel = '2';
+    editor.addEventListener('pointerdown', () => { this.focusStep = 2; this.syncVisualFocusF5(); });
     const leer = b => [b.respuesta_directa, b.respaldo_evidencia, b.limitaciones, b.alcance_no_causal].join(' ');
     const final = s.conclusion_sustentada;
     const guia = s.apoyo?.guias?.conclusion;
@@ -343,11 +392,16 @@ window.SigadPhase5 = class {
     }
     if (this.error) editor.append(n('p', this.error, 'f3-banner err'));
     const fuentes = n('aside');
-    fuentes.append(n('h3', 'Tus hallazgos'));
+    fuentes.dataset.focusPanel = '1';
+    fuentes.addEventListener('pointerdown', () => { this.focusStep = 1; this.syncVisualFocusF5(); });
+    const fTitle = n('h3');
+    fTitle.append(n('span', '1', 'f1-step-dot'), document.createTextNode('Tus hallazgos'), n('span', 'Revisa aquí', 'f1-focus-pill'));
+    fuentes.append(fTitle);
     for (const ev of s.evidencias) fuentes.append(this.mostrarHallazgo(ev));
     cabecera.prepend(window.sigadTarea(5, s));
     vista.append(cabecera, fuentes, editor);
     this.host.append(vista);
+    this.syncVisualFocusF5();
   }
 
   revisionCampo(s, clave, campo) {
@@ -389,14 +443,108 @@ window.SigadPhase5 = class {
     return { caja, refrescar };
   }
 
+  pasosConclusion({ editor, partes, campos, lectura, avance, acciones, fuentes, confirmar, pendientes, actualizar }) {
+    const n = this.node.bind(this);
+    const nombres = ['Descubrimiento', 'Cifras', 'Límites', 'Alcance'];
+    const tarjetas = n('nav', null, 'f5-ruta');
+    tarjetas.setAttribute('aria-label', 'Partes de tu conclusión');
+    const intro = n('div', null, 'f5-inicio');
+    intro.append(n('h3', '¿Qué es una conclusión?'),
+      n('p', 'Es tu respuesta a la pregunta inicial, explicada con los datos que analizaste. La escribirás en cuatro frases cortas y podrás revisarlas juntas antes de enviarlas.'));
+    const ejemplo = n('details', null, 'f5-ejemplo');
+    ejemplo.append(n('summary', 'Ejemplo ficticio · ¿Cómo cambiaron los préstamos de libros?'));
+    partes.forEach(([, titulo, , , , frase]) => {
+      const linea = n('p');
+      linea.append(n('strong', titulo), document.createTextNode(' ' + frase));
+      ejemplo.append(linea);
+    });
+    ejemplo.append(n('p', 'El límite explica qué quedó sin saber. El alcance indica qué casos sí puedes describir.'));
+    const aviso = n('p', '', 'f5-aviso');
+    aviso.setAttribute('role', 'status');
+    const volver = this.button('← Anterior', () => ir(this.pasoConclusion - 1), 'f3-btn-ghost');
+    const seguir = this.button('', () => {
+      const paso = this.pasoConclusion;
+      if (paso >= 0 && !escrita(paso)) {
+        aviso.textContent = 'Escribe tu respuesta con tus propias palabras para continuar.';
+        entradas[paso].focus();
+        return;
+      }
+      const falta = partes.findIndex((_, i) => !escrita(i));
+      if (paso === 3 && falta >= 0) return ir(falta);
+      ir(paso + 1);
+    }, 'f3-btn-primary');
+    const entradas = [...campos.querySelectorAll('textarea')];
+    const escrita = i => {
+      const texto = entradas[i].value.trim();
+      return texto && texto !== partes[i][4].trim();
+    };
+    const botones = nombres.map((nombre, i) => {
+      const boton = this.button('', () => ir(i));
+      boton.append(n('b', String(i + 1)), n('span', nombre));
+      tarjetas.append(boton);
+      return boton;
+    });
+    const progreso = () => {
+      let total = 0;
+      botones.forEach((b, i) => {
+        const lista = !!escrita(i);
+        if (lista) total++;
+        b.firstChild.textContent = lista ? '✓' : String(i + 1);
+        b.setAttribute('aria-label', nombres[i] + (lista ? ', escrita' : ', pendiente'));
+      });
+      avance.textContent = total + ' de 4 partes escritas';
+      confirmar.disabled = this.busy || pendientes.size > 0 || total !== 4;
+      if (this.pasoConclusion === 4 && pendientes.size) avance.textContent = 'Revisando la redacción…';
+    };
+    const ir = (paso, enfocar = true) => {
+      this.pasoConclusion = paso;
+      this.activeFieldKey = partes[paso]?.[0];
+      this.focusStep = paso === 4 ? 3 : 2;
+      aviso.textContent = '';
+      intro.hidden = paso !== -1;
+      ejemplo.open = paso === -1;
+      campos.hidden = paso < 0 || paso === 4;
+      [...campos.children].forEach((fila, i) => { fila.hidden = i !== paso; });
+      botones.forEach((b, i) => b.setAttribute('aria-current', paso === i ? 'step' : 'false'));
+      fuentes.querySelectorAll('.f5-insert-chips').forEach(el => { el.hidden = paso < 0 || paso === 4; });
+      volver.hidden = paso < 0;
+      volver.textContent = paso === 0 ? '← Introducción' : '← Anterior';
+      seguir.hidden = paso === 4;
+      seguir.textContent = paso < 0 ? 'Empezar a escribir →' : paso === 3 ? 'Revisar mi conclusión →' : 'Continuar →';
+      confirmar.hidden = paso !== 4;
+      const ayuda = acciones.querySelector('[data-help-button]');
+      if (ayuda) ayuda.hidden = paso < 0;
+      actualizar();
+      if (enfocar) {
+        const destino = entradas[paso] || (paso === 4 ? lectura : intro);
+        destino.tabIndex = paso === 4 || paso < 0 ? -1 : 0;
+        destino.focus({preventScroll: true});
+        tarjetas.scrollIntoView({block:'nearest'});
+        destino.scrollIntoView({block:'nearest'});
+      }
+    };
+    campos.addEventListener('input', () => { aviso.textContent = ''; });
+    editor.append(tarjetas, intro, ejemplo, campos, lectura, aviso);
+    acciones.append(volver, seguir, confirmar);
+    const falta = partes.findIndex((_, i) => !escrita(i));
+    const inicial = entradas.every(c => !c.value.trim()) && this.session.nivel === 1 ? -1 : (falta < 0 ? 4 : falta);
+    return { progreso, iniciar: () => ir(this.pasoConclusion ?? inicial, false) };
+  }
+
   conclusionGuiada(s) {
     const n = this.node.bind(this);
+    this.host.classList.add('f1-spotlight-on');
+    if (!this.focusStep) this.focusStep = 1;
     const vista = n('div', null, 'f5-escritura');
     const cabecera = n('header');
     cabecera.append(n('strong', 'Tu pregunta inicial'), n('h2', s.objetivo?.pregunta));
     if (this.callbacks.onBack) cabecera.append(this.button('Volver al análisis', () => this.callbacks.onBack(), 'f3-btn-ghost'));
     const fuentes = n('aside');
-    fuentes.append(n('h3', 'Tus hallazgos'));
+    fuentes.dataset.focusPanel = '1';
+    fuentes.addEventListener('pointerdown', () => { this.focusStep = 1; this.syncVisualFocusF5(); });
+    const fTitle = n('h3');
+    fTitle.append(document.createTextNode('Tus hallazgos'));
+    fuentes.append(fTitle);
     for (const ev of s.evidencias) fuentes.append(this.mostrarHallazgo(ev));
     const datos = s.comparativa_f3;
     if (datos) {
@@ -406,23 +554,13 @@ window.SigadPhase5 = class {
       fuentes.append(resumen);
     }
     const editor = n('section');
+    editor.dataset.focusPanel = '2';
+    editor.addEventListener('pointerdown', () => { this.focusStep = 2; this.syncVisualFocusF5(); });
     const partes = this.guiaConclusion(s.evidencias, s.objetivo?.pregunta);
-    editor.append(n('h2', s.completada ? 'Conclusión confirmada' : 'Escribe tu conclusión'));
-    if (!this.isControlMode() && !s.completada && s.nivel === 1) {
-      const guia = n('div', null, 'f5-aprender');
-      guia.append(n('strong', '¿Qué hace que una conclusión esté bien sustentada?'),
-        n('p', 'Escribe una frase por parte. Primero responde tu pregunta y apóyate en cifras. El límite explica qué queda sin saber. El alcance indica qué casos sí puedes describir.'));
-      const ejemplo = n('details');
-      ejemplo.append(n('summary', 'Ver un ejemplo con otros datos'),
-        n('p', '¿Cómo cambiaron los préstamos de libros en la biblioteca?'));
-      for (const [, titulo, , , , frase] of partes) {
-        const linea = n('p');
-        linea.append(n('strong', titulo + ' · '), frase);
-        ejemplo.append(linea);
-      }
-      guia.append(ejemplo);
-      editor.append(guia);
-    }
+    const eTitle = n('h2');
+    eTitle.textContent = s.completada ? 'Conclusión confirmada' : 'Construye tu conclusión';
+    editor.append(eTitle);
+    let recorrido;
     const campos = n('div', null, 'f5-campos');
     const lectura = n('article');
     const avance = n('span');
@@ -437,29 +575,53 @@ window.SigadPhase5 = class {
       return accion();
     };
     const revisiones = [];
+    const estadoBadges = new Map();
     const actualizar = () => {
       for (const actualizarEstado of revisiones) actualizarEstado();
       const textos = partes.map(([k]) => this.bloques[k].trim()).filter(Boolean);
+      for (const [k] of partes) {
+        const b = estadoBadges.get(k);
+        if (!b) continue;
+        const texto = (this.bloques[k] || '').trim();
+        const ok = texto && texto !== partes.find(p => p[0] === k)[4].trim();
+        b.textContent = ok ? '✓ Escrita' : 'Pendiente';
+        b.className = 'f5-part-badge' + (ok ? ' is-done' : '');
+      }
       avance.textContent = textos.length + ' de 4 partes escritas';
-      lectura.replaceChildren(n('h3', 'Así se lee tu conclusión'));
-      lectura.hidden = !textos.length;
-      for (const texto of textos) lectura.append(n('p', texto));
+      lectura.className = 'f5-live-preview';
+      lectura.replaceChildren(n('h3', 'Vista previa de tu conclusión'));
+      lectura.hidden = !s.completada && this.pasoConclusion !== 4;
+      if (textos.length) lectura.append(n('p', textos.join(' ')));
+      if (!s.completada && !lectura.hidden) {
+        lectura.append(n('p', 'Lee las cuatro frases juntas. Para cambiar una, selecciona su tarjeta arriba.'));
+      }
+      recorrido?.progreso();
+      this.syncVisualFocusF5();
     };
     if (!s.completada) {
       for (const [clave, titulo, pista, pregunta, inicio] of partes) {
-        const label = n('label');
+        const label = n('label', null, 'f5-cer-card');
+        const head = n('div', null, 'f5-cer-head');
+        const badge = n('span', 'Pendiente', 'f5-part-badge');
+        estadoBadges.set(clave, badge);
+        head.append(n('strong', titulo), badge);
         const campo = n('textarea');
         campo.value = this.bloques[clave];
         campo.name = clave;
-        campo.placeholder = this.isControlMode() ? '' : inicio;
+        campo.placeholder = `${inicio}…`;
         campo.lang = 'es';
         campo.maxLength = 2500;
         campo.disabled = this.busy;
+        campo.onfocus = () => {
+          this.activeFieldKey = clave;
+          this.focusStep = 2;
+          this.syncVisualFocusF5();
+        };
         let revisado = campo.value;
         campo.onblur = () => {
           if (this.isControlMode()) return;
           const texto = campo.value;
-          if (texto === revisado || !texto.trim() || this.busy) return;
+          if (texto === revisado || !texto.trim() || texto.trim() === inicio.trim() || this.busy) return;
           const tarea = this.api('/api/fase5/redaccion', {
             method: 'POST', headers: this.headers(), body: JSON.stringify({ campo: clave, texto }),
           }).then(({ propuesta }) => {
@@ -467,18 +629,25 @@ window.SigadPhase5 = class {
             revisado = campo.value = this.bloques[clave] = propuesta;
             actualizar();
           }).catch(() => { /* Conservar el texto original si falla la corrección. */ })
-            .finally(() => pendientes.delete(tarea));
+            .finally(() => { pendientes.delete(tarea); recorrido?.progreso(); });
           pendientes.add(tarea);
         };
         campo.oninput = () => {
           this.bloques[clave] = campo.value;
           actualizar();
         };
-        label.append(n('strong', titulo));
-        if (!this.isControlMode()) {
-          label.append(n('span', pista));
-          if (s.nivel === 1) label.append(n('b', pregunta));
-        }
+        label.append(head);
+        label.append(n('b', pregunta, 'f5-cer-q'), n('span', pista, 'f5-cer-hint'));
+        const starter = this.button(`+ Empezar con «${inicio.trim()}…»`, () => {
+          if (!campo.value.trim()) {
+            campo.value = inicio;
+            this.bloques[clave] = inicio;
+            actualizar();
+          }
+          this.activeFieldKey = clave;
+          campo.focus();
+        }, 'f5-starter-btn');
+        label.append(starter);
         label.append(campo);
         if (s.nivel === 2) {
           const bloque = n('div', null, 'f5-campo-revisado');
@@ -488,29 +657,98 @@ window.SigadPhase5 = class {
           campos.append(bloque);
         } else campos.append(label);
       }
-      editor.append(campos);
     }
-    actualizar();
-    editor.append(lectura);
+    if (s.completada) {
+      actualizar();
+      editor.append(lectura);
+    }
     if (this.error) {
       const alerta = n('p', this.error, 'f3-banner err');
       alerta.setAttribute('role', 'alert');
       editor.append(alerta);
     }
     const acciones = n('footer');
+    acciones.dataset.focusPanel = '3';
+    acciones.addEventListener('pointerdown', () => { this.focusStep = 3; this.syncVisualFocusF5(); });
     if (s.completada) {
       acciones.append(this.button('Descargar informe', () => this.downloadReport(), 'f3-btn-primary'));
       if (this.callbacks.onRestart) acciones.append(this.button('Nuevo análisis', () => this.callbacks.onRestart(), 'f3-btn-ghost'));
     } else {
       acciones.append(avance);
       const ayuda = ['Necesito orientación', 'Practicar con tarjetas', 'Ver un modelo explicado'][s.nivel - 1];
-      if (!this.isControlMode() && ayuda) acciones.append(this.button(ayuda, () => terminar(() => this.requestHelp('ayuda')), 'f3-btn-ghost'));
-      acciones.append(this.button(this.busy ? 'Procesando…' : 'Evaluar y confirmar conclusión', () => terminar(() => this.evaluateConclusion()), 'f3-btn-primary'));
+      if (!this.isControlMode() && ayuda) {
+        const helpBtn = this.button(ayuda, () => terminar(() => this.requestHelp('ayuda')), 'f3-btn-ghost');
+        helpBtn.dataset.helpButton = '1';
+        acciones.append(helpBtn);
+      }
+      const confirmar = this.button(this.busy ? 'Procesando…' : 'Enviar mi conclusión', () => terminar(() => this.evaluateConclusion()), 'f3-btn-primary');
+      recorrido = this.pasosConclusion({editor, partes, campos, lectura, avance, acciones, fuentes, confirmar, pendientes, actualizar});
+      recorrido.iniciar();
     }
     editor.append(acciones);
     cabecera.prepend(window.sigadTarea(5, s));
     vista.append(cabecera, fuentes, editor);
     this.host.append(vista);
+    this.syncVisualFocusF5();
+  }
+
+  syncVisualFocusF5() {
+    if (!this.host) return;
+    const s = this.session;
+    const panels = this.host.querySelectorAll('[data-focus-panel]');
+    this.host.classList.add('f1-spotlight-on');
+    const llenos = Object.values(this.bloques || {}).filter(v => (v || '').trim().length > 0).length;
+    let active = s?.completada ? 3 : (this.focusStep || 1);
+    const hasStep3 = Boolean(this.host.querySelector('[data-focus-panel="3"]'));
+    if (!hasStep3 && active === 3) active = 2;
+    const activeKey = String(active);
+    let preKey = null, postKey = null, pulsePost = false;
+    if (active === 1) {
+      postKey = '2';
+      pulsePost = true;
+    } else if (active === 2) {
+      preKey = '1';
+      postKey = hasStep3 ? '3' : null;
+      pulsePost = llenos >= 4;
+    } else if (active === 3) {
+      preKey = '2';
+      postKey = null;
+    }
+    panels.forEach(p => {
+      const k = p.dataset.focusPanel;
+      const isT = k === activeKey, isPre = k === preKey, isPost = k === postKey;
+      p.classList.toggle('is-focal-target', isT);
+      p.classList.toggle('is-focal-pre', isPre);
+      p.classList.toggle('is-focal-post', isPost);
+      p.classList.toggle('is-next-nudge', isPost && pulsePost);
+      p.classList.toggle('is-focal-dimmed', !isT && !isPre && !isPost);
+    });
+    this.host.querySelectorAll('[data-goto-step]').forEach(btn => {
+      const k = String(btn.dataset.gotoStep);
+      btn.classList.toggle('is-active', activeKey === k);
+      btn.classList.toggle('is-pre', preKey === k);
+      btn.classList.toggle('is-post', postKey === k);
+      btn.classList.toggle('is-next-nudge', postKey === k && pulsePost);
+    });
+  }
+
+  mostrarCierre(s) {
+    this.host.classList.remove('f1-spotlight-on');
+    const final = s.conclusion_sustentada || s.borrador || this.bloques;
+    const texto = ['respuesta_directa', 'respaldo_evidencia', 'limitaciones', 'alcance_no_causal']
+      .map(k => final[k]?.trim()).filter(Boolean).join(' ');
+    const vista = this.node('div', null, 'f5-escritura');
+    const panel = this.node('section', null, 'f5-final');
+    const titulo = this.node('h2', 'Tu conclusión final');
+    titulo.tabIndex = -1;
+    panel.append(this.node('strong', 'SiGAD · Fase 5 de 5'), titulo);
+    if (s.objetivo?.pregunta) panel.append(this.node('h3', s.objetivo.pregunta));
+    panel.append(this.node('p', texto, 'f5-texto-final'),
+      this.node('p', 'Al terminar, ingresa el DNI del pretest para registrar tu práctica y descargar tu informe.'),
+      this.button('Terminar', () => this.callbacks.onFinish?.(), 'f3-btn-primary'));
+    vista.append(panel);
+    this.host.append(vista);
+    titulo.focus();
   }
 
   render() {
@@ -519,6 +757,7 @@ window.SigadPhase5 = class {
     this.callbacks.onState?.(s);
     this.host.replaceChildren();
     this.host.classList.add('phase1-host', 'f3-host', 'f5-host');
+    if (s.completada) return this.mostrarCierre(s);
 
     const names = ['Autónomo', 'Orientar', 'Dirigir', 'Prescribir'];
     const control = this.isControlMode();

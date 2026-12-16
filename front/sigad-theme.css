@@ -1550,3 +1550,1258 @@ input:focus, textarea:focus, select:focus {
   right: 148px !important;
 }
 .app-shell .workspace:has(#salir-estudio) .f1-header { padding-right: 0; }
+
+/* ==========================================================================
+ * Mejora de Claridad Visual y Jerarquía para Usuarios Novatos (F1–F5)
+ * Separa claramente: (1) Acción/Selección en verde petróleo, (2) Guía
+ * pedagógica en azul suave, (3) Datos en blanco con sombra sutil y
+ * (4) Tipografía más legible en controles y gráficos SVG.
+ * ========================================================================== */
+:root {
+  --bg: #f3f5f4;
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: #f0fdfa;
+  --accent-line: #99f6e4;
+  --guide-bg: #eff6ff;
+  --guide-line: #bfdbfe;
+  --guide-accent: #2563eb;
+  --guide-ink: #1e3a8a;
+  --panel-shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 1px 2px rgba(15, 23, 42, .04);
+}
+
+/* 1. Separación visual real de paneles principales */
+.f1-panel,
+.f2v3-card,
+.f3-topbar,
+.f3-col,
+.f3-chart-card,
+.f4-diag-card,
+.f5-block,
+.f5-verif-card {
+  box-shadow: var(--panel-shadow) !important;
+  border-color: #dde2e0 !important;
+}
+
+/* 2. Franja PPDAC: fase activa en verde petróleo bien visible */
+.f1-phase-strip {
+  background: #e8eeec !important;
+  border-color: #d3deda !important;
+  padding: 4px !important;
+  gap: 4px !important;
+}
+.f1-phase-strip span {
+  font-size: .8rem !important;
+  padding: 6px 11px !important;
+  color: #475569 !important;
+}
+.f1-phase-strip span[aria-current=step] {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 118, 110, .25);
+}
+
+/* 3. Banda de instrucción "Qué hacer ahora": contraste de luminancia (oscuro sobre lienzo claro)
+ * para que sea imposible de ignorar sin competir con verde (PRE) ni naranja (ACTUAL/POST). */
+.phase1-host p.f1-task-cue,
+.f1-task-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #0f172a !important;
+  border: 1px solid #1e293b !important;
+  border-left: 4px solid #10b981 !important;
+  border-radius: var(--r-md) !important;
+  padding: 7px 14px !important;
+  font-size: .92rem !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  color: #f8fafc !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .16) !important;
+}
+.f1-task-cue strong {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #10b981 !important;
+  color: #052e16 !important;
+  font-size: .74rem !important;
+  font-weight: 850 !important;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 4. Botones primarios y elementos seleccionados en verde petróleo */
+.f1-actions button[type=submit],
+.f2v3-btn.primary,
+.f3-btn-primary,
+.f3-btn-teal,
+.question-form button[type=submit],
+.f1-option button,
+.f3-bottom-bar .f2v3-btn.primary,
+.f1-actions button[data-continue] {
+  background: var(--accent) !important;
+  border: 1px solid var(--accent) !important;
+  color: #ffffff !important;
+}
+.f1-actions button[type=submit]:hover:not(:disabled),
+.f2v3-btn.primary:hover:not(:disabled),
+.f3-btn-primary:hover:not(:disabled),
+.f3-btn-teal:hover:not(:disabled),
+.question-form button[type=submit]:hover:not(:disabled),
+.f1-option button:hover:not(:disabled),
+.f3-bottom-bar .f2v3-btn.primary:hover:not(:disabled),
+.f1-actions button[data-continue]:hover:not(:disabled) {
+  background: var(--accent-hover) !important;
+  border-color: var(--accent-hover) !important;
+}
+
+/* Botón de Ayuda claramente diferenciable en tono guía azul */
+.f1-actions button[data-help-button],
+.f1-actions button[data-assist-open] {
+  background: var(--guide-bg) !important;
+  border: 1px solid var(--guide-line) !important;
+  color: var(--guide-ink) !important;
+  font-weight: 700 !important;
+}
+.f1-actions button[data-help-button]:hover:not(:disabled),
+.f1-actions button[data-assist-open]:hover:not(:disabled) {
+  background: #dbeafe !important;
+  border-color: #93c5fd !important;
+  color: var(--guide-ink) !important;
+}
+
+/* Selecciones activas (variables, vistas, pasos, chips) */
+.f1-var-list button[aria-pressed=true],
+.f1-views button[aria-pressed=true],
+.f2v3-chip[aria-pressed="true"],
+.f3-actions-row button[aria-pressed=true] {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+.f2v3-step-tab[aria-current="step"],
+.f2v3-choice[aria-pressed="true"],
+.f2v3-route-step[aria-pressed="true"],
+.f3-var-item[aria-pressed=true],
+.f3-plan-step.is-active {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+  color: #134e4a !important;
+  box-shadow: inset 0 0 0 1px var(--accent) !important;
+}
+.f2v3-step-tab[aria-current="step"] .f2v3-step-num {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+}
+.f3-segmented button[aria-pressed=true],
+.f3-rail-tabs button[aria-pressed=true] {
+  background: #ffffff !important;
+  color: var(--accent) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .1) !important;
+}
+
+/* 5. Zona de Guía Pedagógica diferenciada visualmente (azul suave) */
+.f1-assist-rail,
+.f3-assist-col {
+  background: #f8fbff !important;
+  border: 1px solid var(--guide-line) !important;
+  border-top: 3px solid var(--guide-accent) !important;
+}
+.f1-assist-head strong {
+  color: var(--guide-ink) !important;
+  font-size: .88rem !important;
+}
+.f1-help,
+.f2v3-tip:not(.is-warn),
+.f3-guide-box,
+.f3-n2-card:not(.is-warn),
+.f3-teach-strip:not(.is-warn):not(.is-ok) {
+  background: var(--guide-bg) !important;
+  border: 1px solid var(--guide-line) !important;
+  border-left: 3.5px solid var(--guide-accent) !important;
+  color: #1e293b !important;
+}
+.f1-help h4,
+.f3-guide-box h4,
+.f2v3-tip:not(.is-warn) small,
+.f3-n2-card:not(.is-warn) strong {
+  color: var(--guide-ink) !important;
+}
+
+/* Badges de nivel de guiado L1–L4 más claros */
+.f3-level-badge.l1 { background: #f1f5f9 !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; }
+.f3-level-badge.l2 { background: #dbeafe !important; color: #1e40af !important; border: 1px solid #93c5fd !important; }
+.f3-level-badge.l3 { background: #fef3c7 !important; color: #92400e !important; border: 1px solid #fcd34d !important; }
+.f3-level-badge.l4 { background: #fee2e2 !important; color: #991b1b !important; border: 1px solid #fca5a5 !important; }
+
+/* 6. Escala tipográfica más cómoda para lectura sin fatiga */
+.f1-panel h3,
+.f3-lab-title,
+.f2-visual-col h3 {
+  font-size: 1rem !important;
+  color: #0f172a !important;
+}
+.f1-var-list button,
+.f1-views button,
+.f3-actions-row button,
+.f3-segmented button,
+.f3-host button,
+.f2v3-btn {
+  font-size: .81rem !important;
+}
+.f1-clean-host .f1-variables .f1-context p,
+.f1-help p,
+.f1-help ol,
+.f1-panel [data-feedback] p,
+.f3-guide-box p,
+.f3-n2-card p,
+.f3-action-desc,
+.f2-orient-card p,
+.f3-teach-strip {
+  font-size: .82rem !important;
+  line-height: 1.48 !important;
+  color: #334155 !important;
+}
+.f1-note,
+.f3-plan-step-vars,
+.f3-section-label,
+.f1-clean-host .f1-var-group h4 {
+  font-size: .74rem !important;
+  color: #475569 !important;
+}
+.f3-plan-step-head,
+.f3-var-name {
+  font-size: .82rem !important;
+}
+
+/* 7. Gráficos SVG más legibles y con mayor contraste */
+.f1-chart-wrap svg text,
+.f2-lab svg text,
+.f3-chart-card svg text {
+  font-size: 12px !important;
+  fill: #334155 !important;
+}
+.f1-series-legend span,
+.f3-legend-row span {
+  font-size: .8rem !important;
+  font-weight: 600 !important;
+}
+
+/* 8. Barra de pregunta en F1 más clara y con buen foco */
+.f1-form textarea,
+.f3-verify-ta,
+.strategy-form textarea {
+  font-size: .88rem !important;
+  line-height: 1.45 !important;
+  border: 1.5px solid #cbd5e1 !important;
+}
+.f1-form textarea:focus,
+.f3-verify-ta:focus,
+.strategy-form textarea:focus {
+  border-color: var(--accent) !important;
+  outline: 3px solid rgba(15, 118, 110, .18) !important;
+}
+
+/* ==========================================================================
+ * Teoría de Color, Figura–Fondo y Foco Preatentivo (Spotlight) en Fase 1
+ * Sustento: Healey & Enns (2012), Ozcelik et al. (2009), Schneider et al. (2018),
+ * Stoiber et al. (2023). Solo activo en modo con ayuda (.f1-spotlight-on).
+ * ========================================================================== */
+:root {
+  --focal: #ea580c;          /* Naranja focal único de alta saliencia (pop-out) */
+  --focal-soft: #fff7ed;
+  --focal-line: #fdba74;
+  --focal-shadow: 0 0 0 3px rgba(234, 88, 12, .16), 0 8px 20px rgba(234, 88, 12, .12);
+}
+
+/* Ocultar insignias de paso en modo control (sin ayuda) */
+.f1-step-dot,
+.f1-focus-pill,
+.f1-step-guide {
+  display: none;
+}
+
+/* Mostrar guía secuencial y badges solo en modo con ayuda */
+.f1-spotlight-on .f1-step-guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: var(--r-md);
+  background: #ffffff;
+  border: 1px solid #dde2e0;
+}
+.f1-spotlight-on .f1-step-guide button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: #64748b;
+  font-size: .78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.f1-spotlight-on .f1-step-guide button b {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: .72rem;
+}
+.f1-spotlight-on .f1-step-guide button.is-active {
+  background: var(--focal-soft);
+  border-color: var(--focal-line);
+  color: #9a3412;
+  font-weight: 800;
+}
+.f1-spotlight-on .f1-step-guide button.is-active b {
+  background: var(--focal);
+  color: #ffffff;
+}
+.f1-spotlight-on .f1-step-guide button.is-pre {
+  background: #ecfdf5;
+  border-color: #0f766e;
+  color: #0f766e;
+  font-weight: 750;
+}
+.f1-spotlight-on .f1-step-guide button.is-pre b {
+  background: #0f766e;
+  color: #ffffff;
+}
+.f1-spotlight-on .f1-step-guide button.is-post {
+  background: #fffaf5;
+  border-color: #fdba74;
+  color: #c2410c;
+  font-weight: 650;
+}
+.f1-spotlight-on .f1-step-guide button.is-post b {
+  background: #fb923c;
+  color: #ffffff;
+}
+.f1-spotlight-on .f1-step-arrow {
+  color: #94a3b8;
+  font-size: .78rem;
+}
+
+/* Pastilla numerada en cada panel (color-coding referencial) */
+.f1-spotlight-on .f1-step-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: .75rem;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+/* Etiqueta "Empieza aquí" / "Observa aquí" / "Escribe y evalúa aquí" solo en el panel foco */
+.f1-spotlight-on .f1-focus-pill {
+  display: none;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--focal);
+  color: #ffffff;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Segregación Figura (focal) vs. Fondo (dimmed) */
+.f1-spotlight-on [data-focus-panel] {
+  transition: border-color .2s ease, box-shadow .2s ease, opacity .2s ease, background-color .2s ease;
+}
+
+/* FONDO NEUTRO (Ground): paneles que no son Pre, ni Actual ni Post */
+.f1-spotlight-on [data-focus-panel].is-focal-dimmed {
+  background: #f5f6f5 !important;
+  border-color: #e2e5e3 !important;
+  box-shadow: none !important;
+  opacity: .74;
+}
+.f1-spotlight-on [data-focus-panel].is-focal-dimmed:hover {
+  opacity: .96;
+  background: #ffffff !important;
+}
+
+/* PRE (paso previo): verde petróleo intenso, claramente separado del fondo neutro */
+.f1-spotlight-on [data-focus-panel].is-focal-pre {
+  background: #ffffff !important;
+  border: 2px solid #0f766e !important;
+  box-shadow: 0 2px 8px rgba(15, 118, 110, .12) !important;
+  opacity: 1;
+}
+.f1-spotlight-on [data-focus-panel].is-focal-pre .f1-step-dot {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+/* POST (siguiente paso): naranja suave, invitación sin competir con el naranja fuerte */
+.f1-spotlight-on [data-focus-panel].is-focal-post {
+  background: #fffcf9 !important;
+  border: 1.5px solid #fdba74 !important;
+  box-shadow: 0 1px 6px rgba(251, 146, 60, .12) !important;
+  opacity: .96;
+}
+.f1-spotlight-on [data-focus-panel].is-focal-post .f1-step-dot {
+  background: #fb923c;
+  color: #ffffff;
+}
+
+/* ACTUAL (Spotlight): naranja fuerte dominante */
+.f1-spotlight-on [data-focus-panel].is-focal-target {
+  background: #ffffff !important;
+  border: 2.5px solid var(--focal) !important;
+  box-shadow: var(--focal-shadow) !important;
+  opacity: 1;
+  position: relative;
+  z-index: 2;
+}
+.f1-spotlight-on [data-focus-panel].is-focal-target .f1-step-dot {
+  background: var(--focal);
+  color: #ffffff;
+}
+.f1-spotlight-on [data-focus-panel].is-focal-target .f1-focus-pill {
+  display: inline-flex;
+}
+
+/* En paso 2 activo (Gráfico), resaltar las vistas clicables arriba en naranja */
+.f1-spotlight-on .f1-exploration.is-focal-target .f1-views button:not(:disabled) {
+  background: var(--focal-soft) !important;
+  border-color: var(--focal-line) !important;
+  color: #9a3412 !important;
+  font-weight: 700 !important;
+}
+.f1-spotlight-on .f1-exploration.is-focal-target .f1-views button:not(:disabled):hover {
+  background: #ffedd5 !important;
+  border-color: var(--focal) !important;
+  color: #7c2d12 !important;
+}
+.f1-spotlight-on .f1-exploration.is-focal-target .f1-views button[aria-pressed=true] {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, .28);
+}
+
+/* En paso 3 activo, resaltar el botón de Evaluar para cierre visual claro */
+.f1-spotlight-on .f1-question-bar.is-focal-target button[type=submit] {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, .3);
+}
+.f1-spotlight-on .f1-question-bar.is-focal-target button[type=submit]:hover:not(:disabled) {
+  background: #c2410c !important;
+  border-color: #c2410c !important;
+}
+
+/* En panel de guía focal (cuando completada o con ayuda), resaltar acción */
+.f1-spotlight-on .f1-assist-rail.is-focal-target {
+  background: #fffdfb !important;
+  border: 2px solid var(--focal) !important;
+  border-top: 4px solid var(--focal) !important;
+}
+.f1-spotlight-on .f1-assist-rail.is-focal-target [data-continue] {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, .28);
+}
+
+/* Pulso periférico suave ("breathing glow") para invitar al siguiente paso
+ * sin distraer (Bartram, Ware & Calvert, 2003; Healey & Enns, 2012). */
+@keyframes sigad-nudge-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(234, 88, 12, 0);
+    border-color: #fdba74;
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(234, 88, 12, .26);
+    border-color: #ea580c;
+  }
+}
+@keyframes sigad-nudge-dot {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(234, 88, 12, 0);
+  }
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 5px rgba(234, 88, 12, .28);
+  }
+}
+
+.f1-spotlight-on .f1-step-guide button.is-next-nudge {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+  animation: sigad-nudge-glow 2.6s ease-in-out infinite;
+}
+.f1-spotlight-on .f1-step-guide button.is-next-nudge b {
+  background: #fb923c;
+  color: #ffffff;
+}
+.f1-spotlight-on [data-focus-panel].is-next-nudge {
+  opacity: .92;
+  border-color: #fdba74 !important;
+  animation: sigad-nudge-glow 2.8s ease-in-out infinite;
+}
+.f1-spotlight-on [data-focus-panel].is-next-nudge .f1-step-dot {
+  background: #fb923c;
+  color: #ffffff;
+  animation: sigad-nudge-dot 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .f1-spotlight-on .is-next-nudge,
+  .f1-spotlight-on .is-next-nudge .f1-step-dot {
+    animation: none !important;
+  }
+}
+
+/* ── Fase 1 · Nivel 2 (Orientar): figura–fondo en subtareas y color-coding ── */
+.f1-n2-progress {
+  margin: 0 0 8px !important;
+  padding: 5px 9px;
+  border-radius: var(--r-sm);
+  background: var(--focal-soft);
+  border: 1px solid var(--focal-line);
+  color: #9a3412 !important;
+  font-size: .76rem !important;
+  font-weight: 700;
+}
+.f1-n2-progress.is-done {
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
+  color: var(--ok-ink) !important;
+}
+.f1-n2-step.is-active {
+  background: var(--focal-soft) !important;
+  border: 1.5px solid var(--focal) !important;
+  border-left: 4px solid var(--focal) !important;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, .12) !important;
+}
+.f1-n2-step.is-active .f3-go-tag {
+  background: var(--focal) !important;
+  color: #ffffff !important;
+}
+.f1-n2-step.is-upcoming {
+  opacity: .58;
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+.f1-n2-cue {
+  color: #1e293b !important;
+  font-size: .82rem !important;
+  line-height: 1.45 !important;
+  margin: 6px 0 4px !important;
+}
+.f1-n2-vars {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  background: #ffedd5;
+  color: #9a3412 !important;
+  font-weight: 700 !important;
+}
+.f1-n2-confirm,
+.f1-n2-write {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+  width: 100%;
+  justify-content: center;
+}
+.f1-n2-confirm:hover:not(:disabled),
+.f1-n2-write:hover:not(:disabled) {
+  background: #c2410c !important;
+  border-color: #c2410c !important;
+}
+
+/* Variable mencionada por la pista N2 resaltada en el panel izquierdo */
+.f1-spotlight-on .f1-var-list button.is-hint-var:not([aria-pressed=true]) {
+  border-color: var(--focal) !important;
+  background: var(--focal-soft) !important;
+  color: #9a3412 !important;
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, .18);
+}
+.f1-spotlight-on .f1-var-list button.is-hint-var[aria-pressed=true] {
+  box-shadow: 0 0 0 2.5px rgba(234, 88, 12, .45);
+}
+
+/* ── Fase 1 · Nivel 3 (Dirigir): tarjetas de opciones claras y foco al evaluar ── */
+.f1-n3-guide {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: var(--r-md);
+  background: var(--focal-soft);
+  border: 1px solid var(--focal-line);
+  color: #9a3412 !important;
+  font-size: .82rem !important;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.f1-n3-grid {
+  display: flex !important;
+  flex-direction: column;
+  gap: 8px !important;
+}
+.f1-n3-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 6px !important;
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px !important;
+  border-radius: var(--r-md) !important;
+  background: #ffffff !important;
+  border: 1.5px solid #dbe2e8 !important;
+  color: var(--ink) !important;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.f1-n3-card:hover {
+  border-color: var(--focal) !important;
+  background: var(--focal-soft) !important;
+}
+.f1-n3-card.is-selected {
+  border: 2px solid var(--focal) !important;
+  background: var(--focal-soft) !important;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, .14) !important;
+}
+.f1-n3-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+.f1-n3-tag {
+  font-size: .72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: #64748b;
+}
+.f1-n3-card.is-selected .f1-n3-tag {
+  color: #9a3412;
+}
+.f1-n3-cta {
+  font-size: .72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffedd5;
+  color: #9a3412;
+}
+.f1-n3-card.is-selected .f1-n3-cta {
+  background: var(--focal);
+  color: #ffffff;
+}
+.f1-n3-card .f1-option-text {
+  font-size: .83rem;
+  line-height: 1.42;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+/* ── Unificación Pre · Actual · Post para Fases 2, 3, 4 y 5 ── */
+/* Vistas / pestañas / chips clicables en naranjita cuando su panel es ACTUAL */
+.f1-spotlight-on .f2-visual-box.is-focal-target .f1-views button:not(:disabled),
+.f1-spotlight-on .f3-col.is-focal-target .f3-segmented button:not(:disabled),
+.f1-spotlight-on .f3-col.is-focal-target .f3-actions-row button:not(:disabled) {
+  background: var(--focal-soft) !important;
+  border-color: var(--focal-line) !important;
+  color: #9a3412 !important;
+  font-weight: 700 !important;
+}
+.f1-spotlight-on .f2-visual-box.is-focal-target .f1-views button[aria-pressed=true],
+.f1-spotlight-on .f3-col.is-focal-target .f3-segmented button[aria-pressed=true],
+.f1-spotlight-on .f3-col.is-focal-target .f3-actions-row button[aria-pressed=true] {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, .25);
+}
+
+/* Botones principales en barra inferior cuando la barra inferior es ACTUAL */
+.f1-spotlight-on .f2-bottom-bar.is-focal-target .f2v3-btn.primary,
+.f1-spotlight-on .f3-bottom-bar.is-focal-target .f2v3-btn.primary,
+.f1-spotlight-on .f3-bottom-bar.is-focal-target .f3-btn-primary,
+.f1-spotlight-on .f5-escritura footer.is-focal-target .f3-btn-primary {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, .3);
+}
+.f1-spotlight-on .f2-bottom-bar.is-focal-target .f2v3-btn.primary:hover:not(:disabled),
+.f1-spotlight-on .f3-bottom-bar.is-focal-target .f2v3-btn.primary:hover:not(:disabled),
+.f1-spotlight-on .f3-bottom-bar.is-focal-target .f3-btn-primary:hover:not(:disabled),
+.f1-spotlight-on .f5-escritura footer.is-focal-target .f3-btn-primary:hover:not(:disabled) {
+  background: #c2410c !important;
+  border-color: #c2410c !important;
+}
+
+/* Paneles de Fase 5 con bordes y padding limpios para Pre / Actual / Post */
+.f1-spotlight-on .f5-escritura aside[data-focus-panel],
+.f1-spotlight-on .f5-escritura section[data-focus-panel],
+.f1-spotlight-on .f5-escritura footer[data-focus-panel] {
+  border-radius: var(--r-lg) !important;
+  padding: 12px 14px;
+}
+.f1-spotlight-on .f5-escritura header .f1-step-guide {
+  margin-bottom: 8px;
+}
+
+/* ── Franja de guía visual vinculada al gráfico (puntos/zonas clave en N3–N4) ── */
+.sigad-chart-cue {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 11px;
+  margin: 0 0 8px;
+  border-radius: var(--r-md);
+  background: var(--focal-soft);
+  border: 1px solid var(--focal-line);
+  border-left: 4px solid var(--focal);
+}
+.sigad-chart-cue-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sigad-cue-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--focal);
+  color: #ffffff;
+  font-size: .7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.sigad-cue-chip {
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: #ffffff;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: .76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sigad-chart-cue p {
+  margin: 0;
+  font-size: .79rem;
+  line-height: 1.4;
+  color: #7c2d12;
+  font-weight: 500;
+}
+
+/* ── Pulido Fase 2: alineación de encabezados, bloques activos en naranja y chips en verde petróleo ── */
+.f2-head-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.f2-head-title-wrap h3 {
+  margin: 0 !important;
+}
+.f2-opt-chip[aria-pressed="true"] {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+.f1-spotlight-on .f2-plan-box.is-focal-target .f2-block.is-active {
+  border: 1.5px solid var(--focal) !important;
+  background: var(--focal-soft) !important;
+}
+.f1-spotlight-on .f2-plan-box.is-focal-target .f2-block.is-active .f3-go-tag {
+  background: var(--focal) !important;
+  color: #ffffff !important;
+}
+.f1-spotlight-on .f2-plan-box.is-focal-target .f2-block.is-active .f2-opt-chip:not([aria-pressed="true"]) {
+  border-color: var(--focal-line) !important;
+  color: #7c2d12 !important;
+}
+.f1-spotlight-on .f2-plan-box.is-focal-target .f2-block.is-active .f2-opt-chip[aria-pressed="true"] {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+}
+.f1-bar-actions button[data-help-button] {
+  background: var(--guide-bg) !important;
+  border: 1px solid var(--guide-line) !important;
+  color: var(--guide-ink) !important;
+  font-weight: 700 !important;
+}
+.f1-bar-actions button[data-help-button]:hover:not(:disabled) {
+  background: #dbeafe !important;
+  border-color: #93c5fd !important;
+}
+
+/* ── Fase 2 · Nivel 2 (Orientación): tarjeta llamativa y claramente separada de los bloques ── */
+.f2-orient-card {
+  background: linear-gradient(180deg, #eff6ff 0%, #e0edff 100%) !important;
+  border: 1.5px solid #60a5fa !important;
+  border-left: 5px solid #2563eb !important;
+  border-radius: var(--r-md) !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, .14) !important;
+  gap: 7px !important;
+}
+.f2-orient-card strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .88rem !important;
+  font-weight: 800 !important;
+  color: #1e3a8a !important;
+}
+.f2-orient-card strong::before {
+  content: "PISTA";
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: .68rem;
+  font-weight: 850;
+  letter-spacing: .04em;
+}
+.f2-orient-card p {
+  font-size: .84rem !important;
+  line-height: 1.48 !important;
+  color: #0f172a !important;
+  font-weight: 500 !important;
+}
+.f2-orient-head button {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+.f2-orient-head button:hover:not(:disabled) {
+  background: #1d4ed8 !important;
+  border-color: #1d4ed8 !important;
+}
+.f2-n2-reflect {
+  padding: 8px 11px !important;
+  background: #fffbeb !important;
+  border: 1.5px solid #f59e0b !important;
+  border-left: 4px solid #d97706 !important;
+  color: #78350f !important;
+  font-size: .82rem !important;
+  font-weight: 650 !important;
+}
+
+/* ── Protagonismo del Goal (Tu pregunta de investigación) en todas las fases (F2–F5) ── */
+.f2-bottom-q {
+  background: #f0fdfa !important;
+  border: 1px solid #99f6e4 !important;
+  border-left: 4px solid #0f766e !important;
+  border-radius: var(--r-md) !important;
+  padding: 8px 14px !important;
+  gap: 4px !important;
+}
+.f2-bottom-q .f1-q-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0f766e !important;
+  color: #ffffff !important;
+  font-size: .7rem !important;
+  font-weight: 800 !important;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.f2-bottom-q .f2-var-pill {
+  background: #ffffff !important;
+  border: 1px solid #5eead4 !important;
+  color: #0f766e !important;
+  font-size: .76rem !important;
+  font-weight: 800 !important;
+  padding: 2px 8px !important;
+}
+.f2-bottom-q-text {
+  margin: 2px 0 0 !important;
+  font-size: 1.06rem !important;
+  font-weight: 750 !important;
+  line-height: 1.35 !important;
+  color: #0f172a !important;
+}
+
+/* Goal en F4 y F5 */
+.f4-goal-mini,
+.f4-goal-mini.f4-goal-autonomo {
+  background: #f0fdfa !important;
+  border: 1px solid #99f6e4 !important;
+  border-left: 4px solid #0f766e !important;
+  border-radius: var(--r-md) !important;
+  padding: 9px 13px !important;
+  margin-bottom: 10px !important;
+}
+.f4-goal-mini > span {
+  display: inline-block;
+  padding: 2px 8px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: #0f766e !important;
+  color: #ffffff !important;
+  font-size: .68rem !important;
+  font-weight: 800 !important;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.f4-goal-mini > p {
+  margin: 0 !important;
+  font-size: 1rem !important;
+  font-weight: 750 !important;
+  line-height: 1.38 !important;
+  color: #0f172a !important;
+}
+.f5-escritura header > strong {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.f5-escritura header > h2 {
+  margin: 6px 0 4px !important;
+  font-size: 1.15rem !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+  line-height: 1.35 !important;
+}
+
+/* ── Pulido Fase 3: alineación de encabezado 1, subtabs y botones N3 en el rail ── */
+.f3-section-label:has(.f1-step-dot) {
+  justify-content: flex-start !important;
+  gap: 6px !important;
+}
+.f3-subtabs button[aria-pressed=true] {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+}
+.f1-spotlight-on .f3-col.is-focal-target .f3-subtabs button[aria-pressed=true] {
+  background: var(--focal) !important;
+  color: #ffffff !important;
+}
+.f1-spotlight-on .f3-assist-col.is-focal-target .f3-n3-opt button {
+  background: var(--focal-soft) !important;
+  border: 1.5px solid var(--focal-line) !important;
+  color: #9a3412 !important;
+  font-weight: 750 !important;
+}
+.f1-spotlight-on .f3-assist-col.is-focal-target .f3-n3-opt button:hover:not(:disabled) {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+}
+
+/* ── Pulido Fase 4: editor de hallazgo con foco claro al escribir ── */
+.f1-spotlight-on .f4-columna-detalle .f4-diag-card:focus-within {
+  border-color: var(--focal) !important;
+  background: var(--focal-soft) !important;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, .12) !important;
+}
+.f1-spotlight-on .f4-columna-detalle .f4-diag-card:focus-within .f3-btn-teal:not(:disabled),
+.f1-spotlight-on .f4-columna-detalle .f4-diag-card:focus-within .f3-btn-primary:not(:disabled) {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+}
+.f1-spotlight-on .f4-columna-grafico[data-focus-panel],
+.f1-spotlight-on .f4-columna-detalle[data-focus-panel] {
+  border-radius: var(--r-lg) !important;
+  padding: 10px 12px !important;
+}
+.f4-n1-step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.f4-n1-step-head strong {
+  font-size: .88rem;
+  color: #0f172a;
+}
+.f1-spotlight-on .f4-columna-detalle.is-focal-target .f3-btn-teal:not(:disabled),
+.f1-spotlight-on .f4-columna-detalle.is-focal-target .f3-btn-primary:not(:disabled) {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+}
+
+/* ── Fase 4 (N1–N4): significadores interactivos en gráfico, filtros arriba y N2/N3/N4 ── */
+.f4-dot-click {
+  cursor: pointer;
+  transition: r .14s ease, fill .14s ease;
+}
+.f4-dot-click:hover {
+  fill: #ea580c !important;
+  r: 6.5;
+}
+@keyframes f4-dot-halo {
+  0%, 100% { r: 8; opacity: .16; }
+  50% { r: 14; opacity: .38; }
+}
+.f4-dot-pulse {
+  animation: f4-dot-halo 2.2s ease-in-out infinite;
+}
+.f4-interact-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--focal-soft);
+  border: 1px solid var(--focal-line);
+  color: #9a3412;
+  font-size: .74rem;
+  font-weight: 700;
+}
+
+/* Controles interactivos arriba del gráfico en F4 (Escala, Año, Mes, Mapa de calor, Filtros) */
+.f1-spotlight-on .f4-host .f4-frecuencia select {
+  border: 1.5px solid var(--focal-line) !important;
+  background: var(--focal-soft) !important;
+  color: #7c2d12 !important;
+  font-weight: 700 !important;
+  border-radius: var(--r-sm) !important;
+  cursor: pointer;
+}
+.f1-spotlight-on .f4-host .f4-frecuencia select:hover,
+.f1-spotlight-on .f4-host .f4-frecuencia select:focus {
+  border-color: var(--focal) !important;
+  background: #ffedd5 !important;
+}
+.f1-spotlight-on .f4-host .f3-subtabs button:not(:disabled) {
+  background: var(--focal-soft) !important;
+  border: 1px solid var(--focal-line) !important;
+  color: #9a3412 !important;
+  font-weight: 700 !important;
+}
+.f1-spotlight-on .f4-host .f3-subtabs button[aria-pressed=true] {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+}
+.f1-spotlight-on .f4-host .f3-lab-top details > summary {
+  padding: 4px 9px;
+  border-radius: var(--r-sm);
+  background: var(--focal-soft);
+  border: 1px solid var(--focal-line);
+  color: #9a3412;
+  font-weight: 700;
+  cursor: pointer;
+}
+.f1-spotlight-on .f4-host .f3-lab-top details > summary:hover {
+  background: #ffedd5;
+  border-color: var(--focal);
+}
+
+/* F4 N2: tarjeta de orientación azul PISTA igual que F2 N2 */
+.f4-host .f3-assist-col .f3-n2-card:not(.is-warn) {
+  background: linear-gradient(180deg, #eff6ff 0%, #e0edff 100%) !important;
+  border: 1.5px solid #60a5fa !important;
+  border-left: 5px solid #2563eb !important;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, .12) !important;
+}
+.f4-host .f3-assist-col .f3-n2-card:not(.is-warn) strong {
+  color: #1e3a8a !important;
+  font-size: .86rem !important;
+}
+
+/* F4 N3 (Dirigir): opciones claras y botón Confirmar en naranja */
+.f4-dirigido .f4-opcion {
+  border: 1.5px solid #dbe2e8 !important;
+  border-radius: var(--r-md) !important;
+  background: #ffffff !important;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.f4-dirigido .f4-opcion:hover:not(:disabled) {
+  border-color: var(--focal) !important;
+  background: var(--focal-soft) !important;
+}
+.f4-dirigido .f4-opcion[aria-pressed="true"] {
+  border: 2px solid var(--focal) !important;
+  background: var(--focal-soft) !important;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, .14) !important;
+}
+.f4-dirigido .f4-opcion[aria-pressed="true"] strong {
+  background: var(--focal) !important;
+  color: #ffffff !important;
+}
+.f4-dirigido footer .f3-btn-primary:not(:disabled) {
+  background: var(--focal) !important;
+  border-color: var(--focal) !important;
+  color: #ffffff !important;
+}
+.f4-dirigido .f4-valores-dirigidos span {
+  background: var(--focal-soft) !important;
+  border: 1px solid var(--focal-line) !important;
+  color: #9a3412 !important;
+  font-weight: 700 !important;
+}
+
+/* F4 N4 (Prescribir): Goal verde petróleo y botón continuar en naranja */
+.f4-prescrito > header > strong {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: .72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.f4-prescrito > header > h2 {
+  font-size: 1.15rem !important;
+  color: #0f172a !important;
+}
+
+/* ── Fase 5: tarjetas CER, chips clicables de cifras, inicios de frase y vista previa ── */
+.f5-insert-chips {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.f5-insert-chips small {
+  font-size: .73rem;
+  font-weight: 700;
+  color: #0f766e;
+}
+.f5-insert-chip {
+  padding: 4px 8px !important;
+  font-size: .74rem !important;
+  font-weight: 700 !important;
+  border-radius: var(--r-sm) !important;
+  background: var(--guide-bg) !important;
+  border: 1px solid var(--guide-line) !important;
+  color: var(--guide-ink) !important;
+  cursor: pointer;
+}
+.f5-insert-chip:hover:not(:disabled) {
+  background: var(--focal-soft) !important;
+  border-color: var(--focal) !important;
+  color: #9a3412 !important;
+}
+.f5-cer-card {
+  display: flex !important;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 13px !important;
+  border-radius: var(--r-md);
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.f5-cer-card:focus-within {
+  border-color: var(--focal) !important;
+  background: var(--focal-soft) !important;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, .12);
+}
+.f5-cer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.f5-cer-head strong {
+  font-size: .9rem !important;
+  color: #0f172a !important;
+}
+.f5-part-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 750;
+  background: #f1f5f9;
+  color: #64748b;
+}
+.f5-part-badge.is-done {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  border: 1px solid var(--ok-line);
+}
+.f5-cer-q {
+  font-size: .84rem !important;
+  color: #1e293b !important;
+  font-weight: 700 !important;
+  line-height: 1.38;
+}
+.f5-cer-hint {
+  font-size: .78rem !important;
+  color: #475569 !important;
+  line-height: 1.4;
+}
+.f5-starter-btn {
+  align-self: flex-start;
+  padding: 4px 9px !important;
+  font-size: .75rem !important;
+  font-weight: 700 !important;
+  background: var(--guide-bg) !important;
+  border: 1px solid var(--guide-line) !important;
+  color: var(--guide-ink) !important;
+  border-radius: var(--r-sm) !important;
+  cursor: pointer;
+}
+.f5-starter-btn:hover:not(:disabled) {
+  background: #dbeafe !important;
+  border-color: #60a5fa !important;
+}
+.f5-live-preview {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-left: 4px solid #0f766e;
+}
+.f5-live-preview h3 {
+  margin: 0 0 5px !important;
+  font-size: .82rem !important;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: #0f766e !important;
+}
+.f5-live-preview p {
+  margin: 0;
+  font-size: .9rem;
+  line-height: 1.5;
+  color: #0f172a;
+}
+.f5-escritura footer button[data-help-button] {
+  background: var(--guide-bg) !important;
+  border: 1px solid var(--guide-line) !important;
+  color: var(--guide-ink) !important;
+  font-weight: 700 !important;
+}

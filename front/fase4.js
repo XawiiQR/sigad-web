@@ -26,6 +26,8 @@ window.SigadPhase4 = class {
       stageMode: 'explorar',
       activeTaskIdx: null,
       assistOpen: true,
+      focusStep: 1,
+      interactedStep: 0,
       notaEvidencia: '',
       borradores: {},
       pendingEval: null,
@@ -116,7 +118,7 @@ window.SigadPhase4 = class {
     if (tipo === 'distribucion' || tipo === 'temporal') {
       const candidatas = (this.session?.objetivo?.variables || []).filter(v => meta.numericas.includes(v));
       if (!meta.numericas.includes(this.var1)) this.var1 = candidatas[0] || meta.numericas[0] || '';
-      this.var2 = tipo === 'temporal' && !this.isControlMode() && [1, 2].includes(this.session?.nivel)
+      this.var2 = tipo === 'temporal' && (this.isControlMode() || [1, 2].includes(this.session?.nivel))
         ? candidatas.find(v => v !== this.var1) || '' : '';
     } else if (tipo === 'comparacion') {
       if (!meta.categoricas.includes(this.var1)) this.var1 = meta.categoricas[0] || '';
@@ -146,8 +148,8 @@ window.SigadPhase4 = class {
           tipo,
           variable: v1,
           secundaria: v2 || null,
-          ...(!this.isControlMode() && [1, 2].includes(this.session.nivel) && rango ? { rango_fechas: rango } : {}),
-          ...(tipo === 'temporal' && !this.isControlMode() && [1, 2].includes(this.session.nivel) ? {
+          ...((this.isControlMode() || [1, 2].includes(this.session.nivel)) && rango ? { rango_fechas: rango } : {}),
+          ...(tipo === 'temporal' && (this.isControlMode() || [1, 2].includes(this.session.nivel)) ? {
             frecuencia, anio: frecuencia === 'anual' ? null : anio,
             mes: rango || frecuencia === 'anual' ? null : mes,
           } : {}),
@@ -528,7 +530,7 @@ window.SigadPhase4 = class {
 
   puedeInspeccionar(a) {
     return Boolean(a && a === this.session?.analisis_actual
-      && !this.session.completada && !this.isControlMode());
+      && !this.session.completada);
   }
 
   inspeccionarMarca(a, marca, id, titulo, valores, navegable = true, alSeleccionar = null) {
@@ -955,7 +957,7 @@ window.SigadPhase4 = class {
 
   temporalInteractivo(a) {
     return Boolean(a?.tipo === 'temporal' && a === this.session?.analisis_actual
-      && [1, 2].includes(this.session.nivel) && !this.session.completada && !this.isControlMode());
+      && (this.isControlMode() || [1, 2].includes(this.session.nivel)) && !this.session.completada);
   }
 
   seleccionarPeriodo(a, periodo) {
@@ -1137,6 +1139,9 @@ window.SigadPhase4 = class {
       }
       const leg = this.node('div', null, 'f3-legend-row');
       leg.append(this.node('span', `Mapa de calor ${nombreMapa} · ${a.variable}: claro (${lo}) → oscuro (${hi}) · gris = sin registros`));
+      if (interactivo) {
+        leg.append(this.node('span', '👆 Haz clic en una fila para comparar periodos', 'f4-interact-hint'));
+      }
       wrap.append(leg, svg);
       if (filas.length > 12) {
         const nav = this.node('div', null, 'f3-subtabs f4-mapa-paginas');
@@ -1170,10 +1175,22 @@ window.SigadPhase4 = class {
       });
       svg.append(this.svg('path', { d, fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-dasharray': dash }));
     });
+    const sinSeleccionAun = interactivo && !this.periodosComparados.length && !this.marcaActiva;
+    const idxPico = pts.reduce((best, p, idx) => (p.media !== null && (best < 0 || p.media > pts[best].media) ? idx : best), -1);
     pts.forEach((p, i) => {
       if (p.media === null) return;
-      const dot = this.svg('circle', { cx: x(i), cy: y(p.media), r: 3.3, fill: '#137c87' });
-      dot.append(this.svg('title', {}, `${p.periodo} · Media: ${p.media} · Mediana: ${p.mediana} (n=${p.n})`));
+      if (sinSeleccionAun && i === idxPico) {
+        svg.append(this.svg('circle', {
+          cx: x(i), cy: y(p.media), r: 10, fill: '#ea580c', opacity: 0.22, class: 'f4-dot-pulse', 'pointer-events': 'none',
+        }));
+      }
+      const dot = this.svg('circle', {
+        cx: x(i), cy: y(p.media), r: interactivo ? 4.2 : 3.3,
+        fill: sinSeleccionAun && i === idxPico ? '#ea580c' : '#0f766e',
+        stroke: '#ffffff', 'stroke-width': 1.2,
+        class: interactivo ? 'f4-dot-click' : '',
+      });
+      dot.append(this.svg('title', {}, `${p.periodo} · Media: ${p.media} · Mediana: ${p.mediana} (n=${p.n}) · Clic para comparar`));
       this.inspeccionarMarca(seleccion, dot, `serie-${a.variable}-${p.periodo}`, `${a.variable} · ${p.periodo}`,
         [['Promedio', p.media], ['Mediana', p.mediana], ['Registros', p.n]], pts.length <= 30 || i === 0,
         () => this.seleccionarPeriodo(seleccion, p.periodo));
@@ -1195,6 +1212,9 @@ window.SigadPhase4 = class {
     const l1 = this.node('span', 'Línea sólida: Media'); l1.style.color = '#137c87';
     const l2 = this.node('span', 'Línea punteada: Mediana'); l2.style.color = '#1d5bd6';
     leg.append(l1, l2, this.node('span', `Huecos respetados: ${a.cifras.periodos_vacios}`));
+    if (interactivo) {
+      leg.append(this.node('span', '👆 Haz clic en cualquier punto para ver su cifra y comparar', 'f4-interact-hint'));
+    }
     wrap.append(leg, svg);
     return wrap;
   }
@@ -1248,7 +1268,6 @@ window.SigadPhase4 = class {
   buildAnalysisTasks() {
     const s = this.session;
     if (!s) return [];
-    if (this.isControlMode()) return [];
     return (s.rutas_objetivo || []).map(ruta => ({
       ...ruta,
       var1: ruta.variable,
@@ -1554,9 +1573,13 @@ window.SigadPhase4 = class {
     const guia = s.apoyo;
     const ev = s.analisis_actual;
     const centro = n('section', null, 'f3-col');
+    centro.dataset.focusPanel = '2';
+    centro.addEventListener('pointerdown', () => { this.focusStep = 2; this.syncVisualFocus(); });
     const panel = n('aside', null, 'f3-col f3-assist-col f4-dirigido');
+    panel.dataset.focusPanel = 'assist';
+    panel.addEventListener('pointerdown', () => { this.focusStep = 'assist'; this.syncVisualFocus(); });
     const titulo = n('div', null, 'f1-assist-head');
-    titulo.append(n('strong', s.completada ? 'Evidencia confirmada' : 'Análisis guiado'));
+    titulo.append(n('span', '2', 'f1-step-dot'), n('strong', s.completada ? 'Evidencia confirmada' : 'Análisis guiado'), n('span', 'Elige aquí', 'f1-focus-pill'));
     const contenido = n('div', null, 'f3-col-scroll');
     panel.append(titulo, contenido);
     bench.append(centro, panel);
@@ -1566,7 +1589,9 @@ window.SigadPhase4 = class {
       return;
     }
     const cabecera = n('div', null, 'f3-lab-head');
-    cabecera.append(n('h3', ev.titulo));
+    const titCentro = n('h3', null, 'f3-lab-title');
+    titCentro.append(n('span', '1', 'f1-step-dot'), document.createTextNode(ev.titulo), n('span', 'Compara aquí', 'f1-focus-pill'));
+    cabecera.append(titCentro);
     const grafico = n('div', null, 'f3-stage f4-dirigido');
     centro.append(cabecera, grafico);
     grafico.append(n('p', guia.mensaje, 'f4-indicacion'));
@@ -1813,8 +1838,10 @@ window.SigadPhase4 = class {
     const dirigido = !control && s.nivel === 3;
     const puedeAvanzar = s.completada || (control && s.evidencias.length > 0);
     const a = s.analisis_actual;
-    const autonomo = !control && s.nivel === 1 && !s.completada;
+    const autonomo = (control || s.nivel === 1) && !s.completada;
     this.host.classList.toggle('f4-nivel-autonomo', autonomo);
+
+    this.host.classList.add('f1-spotlight-on');
 
     /* 1. CABECERA SUPERIOR EN 1 LÍNEA (IDÉNTICA A F1–F3) */
     const header = this.node('div', null, 'f1-header');
@@ -1827,7 +1854,24 @@ window.SigadPhase4 = class {
       if (i === 3) sp.setAttribute('aria-current', 'step');
       strip.append(sp);
     });
-    header.append(brand, strip, window.sigadTarea(4, s, control));
+    const stepGuide = this.node('nav', null, 'f1-step-guide');
+    stepGuide.setAttribute('aria-label', 'Pasos de esta fase');
+    stepGuide.hidden = false;
+    const pasosF4 = dirigido
+      ? [[2, 'Compara el gráfico'], ['assist', 'Elige hallazgo'], [3, 'Confirma']]
+      : autonomo
+        ? [[1, 'Explora el gráfico'], [2, 'Guarda tu hallazgo'], [3, 'Confirma evidencias']]
+        : [[1, 'Elige método'], [2, 'Explora y guarda hallazgo'], [3, 'Confirma evidencias']];
+    pasosF4.forEach(([n, txt], idx) => {
+      if (idx > 0) stepGuide.append(this.node('span', '→', 'f1-step-arrow'));
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.gotoStep = String(n);
+      b.append(this.node('b', String(idx + 1)), document.createTextNode(' ' + txt));
+      b.addEventListener('click', () => { this.focusStep = n; this.syncVisualFocus(); });
+      stepGuide.append(b);
+    });
+    header.append(brand, strip, window.sigadTarea(4, s, control), stepGuide);
 
     /* 2. WORKBENCH UNIFICADO: 2 COLUMNAS EN N1 (GRÁFICO GIGANTE) + RAIL COLAPSABLE EN N2–N4 / FEEDBACK / COMPLETADA */
     const hasAssist = Boolean(
@@ -1839,6 +1883,12 @@ window.SigadPhase4 = class {
 
     /* --- COLUMNA 1: GOAL + TAREAS DEL PLAN + MÉTODOS + VARIABLES --- */
     const col1 = this.node('aside', null, 'f3-col');
+    col1.dataset.focusPanel = '1';
+    col1.addEventListener('pointerdown', () => {
+      this.focusStep = 1;
+      this.interactedStep = Math.max(this.interactedStep, 1);
+      this.syncVisualFocus();
+    });
     const col1Scroll = this.node('div', null, 'f3-col-scroll');
 
     const planPanel = this.node('section', null, 'f4-task-panel');
@@ -1867,10 +1917,10 @@ window.SigadPhase4 = class {
         tList.append(cardBtn);
       });
       planPanel.append(tList);
-    } else if (!control && !dirigido) {
+    } else if (!dirigido) {
       planPanel.append(this.node('p', 'Elige las variables de tu pregunta y un método compatible. Identifica un patrón y una cifra que lo respalde.'));
     }
-    if (!control && !dirigido && !s.completada) planPanel.append(this.node('p', s.evidencias.length
+    if (!dirigido && !s.completada) planPanel.append(this.node('p', s.evidencias.length
       ? 'Puedes añadir más hallazgos o revisar los que ya guardaste.'
       : 'Registra un patrón que ayude a responder tu pregunta.'));
     if (!autonomo) col1Scroll.append(planPanel);
@@ -1879,6 +1929,8 @@ window.SigadPhase4 = class {
       bench.append(col1);
       this.buildN3Dirigir(s, bench);
       this.host.append(header, bench, this.bottomBar(s, {dirigido, nextHandler, puedeAvanzar}));
+      if (this.focusStep !== 2 && this.focusStep !== 3) this.focusStep = 'assist';
+      this.syncVisualFocus();
       return;
     }
 
@@ -1945,6 +1997,14 @@ window.SigadPhase4 = class {
 
     /* --- COLUMNA 2: VISUAL ANALYTICS PROTAGONISTA --- */
     const col2 = this.node('section', null, 'f3-col');
+    if (!autonomo) {
+      col2.dataset.focusPanel = '2';
+      col2.addEventListener('pointerdown', () => {
+        this.focusStep = 2;
+        this.interactedStep = Math.max(this.interactedStep, 2);
+        this.syncVisualFocus();
+      });
+    }
     const labHead = this.node('div', null, 'f3-lab-head');
     if (autonomo && s.objetivo?.pregunta) {
       const pregunta = this.node('div', null, 'f4-goal-mini f4-goal-autonomo');
@@ -1952,7 +2012,12 @@ window.SigadPhase4 = class {
       labHead.append(pregunta);
     }
     const labTop = this.node('div', null, 'f3-lab-top');
-    const title = this.node('h2', this.stageMode === 'tablero' ? `Tablero de evidencias (${s.evidencias.length})` : (a ? a.titulo : 'Selecciona un análisis'), 'f3-lab-title');
+    const title = this.node('h2', null, 'f3-lab-title');
+    title.append(
+      this.node('span', autonomo ? '1' : '2', 'f1-step-dot'),
+      document.createTextNode(this.stageMode === 'tablero' ? `Tablero de evidencias (${s.evidencias.length})` : (a ? a.titulo : 'Selecciona un análisis')),
+      this.node('span', 'Explora aquí', 'f1-focus-pill'),
+    );
     if (!autonomo && a && this.stageMode !== 'tablero') title.append(this.node('span', a.tipo.toUpperCase(), 'f3-var-tag'));
     labTop.append(title);
 
@@ -2110,13 +2175,17 @@ window.SigadPhase4 = class {
         );
         card.append(cTop, this.renderKPIs(ev), this.renderChartFor(ev, ev.subvista || (ev.grafico?.heatmap ? 'heat' : 'principal')));
         if (ev.comparacion_periodos?.periodos) card.append(this.compararPeriodos(ev, ev.comparacion_periodos.periodos));
-        if (!control && !s.completada) card.append(this.editorHallazgo(ev));
+        if (!s.completada) card.append(this.editorHallazgo(ev));
         else if (ev.nota) card.append(this.node('p', ev.nota));
         board.append(card);
       });
       stage.append(board);
     } else if (a) {
       const chartCard = this.node('div', null, 'f3-chart-card' + (autonomo ? ' f4-grafico-principal' : ''));
+      if (!control && s.nivel >= 3) {
+        const cue = this.buildVisualCueN34(a);
+        if (cue) chartCard.append(cue);
+      }
       if (this.puedeInspeccionar(a) && a.tipo !== 'relacion' && !(s.nivel === 2 && showAssist)) chartCard.append(this.guiaGrafico(a, this.subView));
       if (a.tipo === 'distribucion') {
         chartCard.append(this.subView === 'box' ? this.chartBoxplotSingle(a) : this.chartHistogram(a));
@@ -2130,6 +2199,27 @@ window.SigadPhase4 = class {
       const area = autonomo ? this.node('div', null, 'f4-area-n1') : stage;
       const columnaGrafico = autonomo ? this.node('div', null, 'f4-columna-grafico') : stage;
       const columnaDetalle = autonomo ? this.node('aside', null, 'f4-columna-detalle') : stage;
+      if (autonomo) {
+        columnaGrafico.dataset.focusPanel = '1';
+        columnaGrafico.addEventListener('pointerdown', () => {
+          this.focusStep = 1;
+          this.interactedStep = Math.max(this.interactedStep, 1);
+          this.syncVisualFocus();
+        });
+        columnaDetalle.dataset.focusPanel = '2';
+        columnaDetalle.addEventListener('pointerdown', () => {
+          this.focusStep = 2;
+          this.interactedStep = Math.max(this.interactedStep, 2);
+          this.syncVisualFocus();
+        });
+        const detHead = this.node('div', null, 'f4-n1-step-head');
+        detHead.append(
+          this.node('span', '2', 'f1-step-dot'),
+          this.node('strong', 'Registra tu hallazgo'),
+          this.node('span', 'Escribe aquí', 'f1-focus-pill'),
+        );
+        columnaDetalle.append(detHead);
+      }
       columnaGrafico.append(chartCard);
       if (autonomo || (!control && s.nivel === 2 && !s.completada)) {
         if (autonomo) {
@@ -2165,7 +2255,7 @@ window.SigadPhase4 = class {
         if (s.nivel !== 2 || !showAssist) stage.append(lectura);
       }
 
-      if (!control && !s.completada) {
+      if (!s.completada) {
         columnaDetalle.append(this.editorHallazgo());
         const alertas = [a, a.serie_secundaria].filter(Boolean).flatMap(serie =>
           (serie.diagnosticos || []).filter(d => d.estado === 'alerta').map(d => [serie.variable, d]));
@@ -2177,7 +2267,7 @@ window.SigadPhase4 = class {
         }
       }
     }
-    if (!control && s.evidencias.length && this.stageMode !== 'tablero') {
+    if (s.evidencias.length && this.stageMode !== 'tablero') {
       const lista = this.node('section', null, 'f4-diag-card');
       lista.append(this.node('strong', 'Mis hallazgos'));
       s.evidencias.forEach(ev => lista.append(this.node('p', ev.id + ' · ' + ev.nota)));
@@ -2188,6 +2278,8 @@ window.SigadPhase4 = class {
 
     /* --- COLUMNA 3 (COLAPSABLE): SOLO EN N2–N4, FEEDBACK O COMPLETADA --- */
     const col3 = this.node('aside', null, 'f3-col f3-assist-col');
+    col3.dataset.focusPanel = 'assist';
+    col3.addEventListener('pointerdown', () => { this.focusStep = 'assist'; this.syncVisualFocus(); });
     col3.hidden = !showAssist;
     if (showAssist) {
       const aHead = this.node('div', null, 'f1-assist-head');
@@ -2231,15 +2323,109 @@ window.SigadPhase4 = class {
 
     this.host.append(header, bench, this.bottomBar(s, {control, hasAssist, showAssist, autonomo, puedeAvanzar, nextHandler}));
     this.actualizarRevision();
+    this.syncVisualFocus();
+  }
+
+  buildVisualCueN34(a) {
+    if (!a) return null;
+    const c = a.cifras || {};
+    const chips = [];
+    let msg = '';
+    if (a.tipo === 'temporal') {
+      const pts = a.grafico?.puntos || [];
+      if (pts.length) {
+        const maxP = pts.reduce((p, q) => ((q.media ?? -Infinity) > (p.media ?? -Infinity) ? q : p));
+        const minP = pts.reduce((p, q) => ((q.media ?? Infinity) < (p.media ?? Infinity) ? q : p));
+        chips.push(`Pico máx.: ${maxP.periodo} (${Number(maxP.media).toFixed(1)})`);
+        chips.push(`Mín.: ${minP.periodo} (${Number(minP.media).toFixed(1)})`);
+      }
+      if (c.media != null) chips.push(`Media global: ${Number(c.media).toFixed(1)}`);
+      msg = 'Puntos clave: contrasta el pico máximo y el mínimo en la curva con las cifras que citarás en tu hallazgo.';
+    } else if (a.tipo === 'distribucion') {
+      if (c.media != null) chips.push(`Media: ${Number(c.media).toFixed(1)}`);
+      if (c.mediana != null) chips.push(`Mediana: ${Number(c.mediana).toFixed(1)}`);
+      if (c.iqr != null) chips.push(`IQR: ${Number(c.iqr).toFixed(1)}`);
+      msg = 'Zona clave: observa dónde se concentra la mayoría de registros y si la media se separa de la mediana por extremos.';
+    } else if (a.tipo === 'comparacion') {
+      const grps = a.grafico?.grupos || [];
+      if (grps.length >= 2) {
+        const hi = grps.reduce((p, q) => ((q.media ?? -Infinity) > (p.media ?? -Infinity) ? q : p));
+        const lo = grps.reduce((p, q) => ((q.media ?? Infinity) < (p.media ?? Infinity) ? q : p));
+        chips.push(`Mayor: ${hi.categoria} (${Number(hi.media).toFixed(1)})`);
+        chips.push(`Menor: ${lo.categoria} (${Number(lo.media).toFixed(1)})`);
+      }
+      msg = 'Zonas clave: compara las barras extremas y revisa el tamaño de grupo (n) antes de describir diferencias.';
+    } else if (a.tipo === 'relacion') {
+      if (c.pearson != null) chips.push(`Pearson r = ${Number(c.pearson).toFixed(2)}`);
+      if (c.spearman != null) chips.push(`Spearman ρ = ${Number(c.spearman).toFixed(2)}`);
+      msg = 'Zona clave: mira la dirección de la nube de puntos y si r y ρ coinciden (recuerda: asociación ≠ causalidad).';
+    }
+    if (!chips.length) return null;
+    const box = this.node('div', null, 'sigad-chart-cue');
+    const row = this.node('div', null, 'sigad-chart-cue-chips');
+    row.append(this.node('span', `Guía visual N${this.session.nivel}`, 'sigad-cue-badge'));
+    chips.forEach(ch => row.append(this.node('span', ch, 'sigad-cue-chip')));
+    box.append(row, this.node('p', msg));
+    return box;
+  }
+
+  syncVisualFocus() {
+    if (!this.host) return;
+    const s = this.session;
+    const control = this.isControlMode();
+    const panels = this.host.querySelectorAll('[data-focus-panel]');
+    this.host.classList.add('f1-spotlight-on');
+    const hasPanel1 = Boolean(this.host.querySelector('[data-focus-panel="1"]'));
+    const railVisible = !this.host.querySelector('[data-focus-panel="assist"]')?.hidden;
+    let active = s?.completada ? 3 : this.focusStep;
+    if (!hasPanel1 && active === 1) active = 2;
+    const activeKey = String(active);
+    let preKey = null, postKey = null, pulsePost = false;
+    if (active === 1) {
+      postKey = '2';
+      pulsePost = this.interactedStep >= 1 || Boolean(this.marcaActiva);
+    } else if (active === 2) {
+      preKey = hasPanel1 ? '1' : null;
+      postKey = '3';
+      pulsePost = Boolean((s?.evidencias?.length || 0) > 0);
+    } else if (active === 3) {
+      preKey = '2';
+      postKey = railVisible ? 'assist' : null;
+    } else if (active === 'assist') {
+      const esDirigidoN3 = !control && s?.nivel === 3 && !s?.completada;
+      preKey = esDirigidoN3 ? '2' : (hasPanel1 ? '1' : '2');
+      postKey = esDirigidoN3 ? '3' : '2';
+      pulsePost = !esDirigidoN3;
+    }
+    panels.forEach(p => {
+      const k = p.dataset.focusPanel;
+      const isT = k === activeKey, isPre = k === preKey, isPost = k === postKey;
+      p.classList.toggle('is-focal-target', isT);
+      p.classList.toggle('is-focal-pre', isPre);
+      p.classList.toggle('is-focal-post', isPost);
+      p.classList.toggle('is-next-nudge', isPost && pulsePost);
+      p.classList.toggle('is-focal-dimmed', !isT && !isPre && !isPost);
+    });
+    this.host.querySelectorAll('[data-goto-step]').forEach(btn => {
+      const k = String(btn.dataset.gotoStep);
+      btn.classList.toggle('is-active', activeKey === k);
+      btn.classList.toggle('is-pre', preKey === k);
+      btn.classList.toggle('is-post', postKey === k);
+      btn.classList.toggle('is-next-nudge', postKey === k && pulsePost);
+    });
   }
 
   bottomBar(s, {control, hasAssist, showAssist, autonomo, puedeAvanzar, nextHandler, dirigido = false}) {
     /* 3. BARRA INFERIOR FIJA: EVIDENCIAS FIJADAS (CON ×) + ACCIONES PRINCIPALES */
     const bottomBar = this.node('section', null, 'f1-panel f3-bottom-bar');
+    bottomBar.dataset.focusPanel = '3';
+    bottomBar.addEventListener('pointerdown', () => { this.focusStep = 3; this.syncVisualFocus(); });
     const draftSide = this.node('div', null, 'f3-bottom-draft');
     const draftMeta = this.node('div', null, 'f3-draft-meta');
     draftMeta.append(
+      this.node('span', '3', 'f1-step-dot'),
       this.node('span', s.completada ? `✓ Evidencia v${s.analysis_version}` : `Dataset v${s.dataset_version}`, 'f3-version-pill' + (s.completada ? ' is-done' : '')),
+      this.node('span', s.completada ? 'Continúa aquí' : 'Confirma aquí', 'f1-focus-pill'),
     );
     if (control) draftMeta.append(this.node('span', 'Modo Control', 'f3-version-pill'));
 
@@ -2271,9 +2457,13 @@ window.SigadPhase4 = class {
       actions.append(this.button('Ver guía', () => { this.assistOpen = true; this.render(); }, 'f3-btn-ghost f3-btn-sm'));
     }
     if (dirigido && !s.completada) {
-      actions.append(this.button('Ver análisis resuelto', () => this.requestHelp('ayuda'), 'f2v3-btn'));
+      const helpBtn = this.button('Ver análisis resuelto', () => this.requestHelp('ayuda'), 'f2v3-btn');
+      helpBtn.dataset.helpButton = '1';
+      actions.append(helpBtn);
     } else if (!s.completada && !control && s.nivel < 4) {
-      actions.append(this.button(s.nivel > 1 ? 'Más ayuda' : 'Ayuda', () => this.requestHelp('ayuda'), 'f2v3-btn'));
+      const helpBtn = this.button(s.nivel > 1 ? 'Más ayuda' : 'Ayuda', () => this.requestHelp('ayuda'), 'f2v3-btn');
+      helpBtn.dataset.helpButton = '1';
+      actions.append(helpBtn);
     }
     if (puedeAvanzar && nextHandler) {
       actions.append(this.button('Continuar a Conclusión (F5) →', () => nextHandler(s.sesion), 'f2v3-btn primary'));

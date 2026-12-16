@@ -8,9 +8,10 @@
     <link rel="stylesheet" href="/front/fase2.css" />
     <link rel="stylesheet" href="/front/fase3.css" />
     <link rel="stylesheet" href="/front/fase4.css" />
-    <link rel="stylesheet" href="/front/fase5.css" />
+    <link rel="stylesheet" href="/front/fase5.css?v=pasos" />
     <link rel="stylesheet" href="/front/fase1.css" />
     <link rel="stylesheet" href="/front/sigad-theme.css" />
+    <link rel="stylesheet" href="/front/contexto.css" />
     <!-- D3 queda disponible para las visualizaciones que añadas después. -->
     <script src="/front/vendor/d3.min.js"></script>
   </head>
@@ -31,6 +32,9 @@
       </aside>
 
       <section class="workspace">
+        <nav id="barra-datos" aria-label="Recursos de la práctica">
+          <button id="ver-datos" type="button" aria-haspopup="dialog" hidden>Conoce tus datos</button>
+        </nav>
         <header class="topbar">
           <div><p class="eyebrow">SIGAD · GUIDANCE CONTEXTUAL</p><h2>Explora tu CSV con propósito</h2></div>
           <div class="timer" id="timer" aria-live="polite"><span>Tiempo</span><strong>00:30</strong></div>
@@ -44,6 +48,36 @@
         </section>
       </section>
     </main>
+    <dialog id="contexto" aria-labelledby="ctx-titulo">
+      <div class="ctx-scroll">
+        <header>
+          <small>SiGAD &nbsp; / &nbsp; Conoce tus datos</small>
+          <h2 id="ctx-titulo" tabindex="-1" autofocus></h2>
+          <p id="ctx-descripcion"></p>
+          <dl id="ctx-cifras"></dl>
+        </header>
+        <div class="ctx-cuerpo">
+          <h3>¿Qué puedes descubrir con cada variable?</h3>
+          <p>Elige una categoría y toca una variable para conocerla.</p>
+          <div id="ctx-grupos" role="group" aria-label="Categorías"></div>
+          <div id="ctx-variables" role="group" aria-label="Variables"></div>
+          <section id="ctx-ficha" aria-live="polite" aria-atomic="true">
+            <h4 id="ctx-nombre"></h4>
+            <p id="ctx-significado"></p>
+            <div id="ctx-aplicacion"><strong>¿Para qué sirve?</strong><span id="ctx-uso"></span></div>
+          </section>
+          <h3>¿Cómo se lee una fila?</h3>
+          <p id="ctx-unidad"></p>
+          <h3>¿Por qué importa?</h3>
+          <p id="ctx-importancia"></p>
+          <h3>¿Qué podría explicar las diferencias?</h3>
+          <p id="ctx-factores"></p>
+          <p id="ctx-fuente" hidden></p>
+          <aside><strong>Tu misión</strong>Explora lo que te llame la atención y formula una pregunta que puedas investigar con estos datos.</aside>
+        </div>
+      </div>
+      <footer><button id="ctx-continuar" type="button"></button></footer>
+    </dialog>
     <dialog id="vinculo" aria-labelledby="titulo-vinculo">
       <form id="entrega-final" autocomplete="off">
         <small>SiGAD · Último paso</small>
@@ -53,8 +87,8 @@
           <input name="dni" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="off" placeholder="8 dígitos">
         </label>
         <p role="status" id="aviso-dni"></p>
-        <button type="submit">Vincular y finalizar</button>
-        <button type="button" id="informe-final" style="background:white;color:#08665a">Descargar informe antes de finalizar</button>
+        <button type="submit">Registrar y descargar informe</button>
+        <button type="button" id="volver-conclusion" style="background:white;color:#08665a">Volver a mi conclusión</button>
       </form>
     </dialog>
     <style>
@@ -66,11 +100,13 @@
       #vinculo input{border:1px solid #9eafb8}#vinculo button{border:0;background:#096d62;color:white;cursor:pointer}
     </style>
     <script src="/front/tareas.js"></script>
-    <script src="/front/fase1.js?v=privado3"></script>
-    <script src="/front/fase2.js"></script>
+    <script src="/front/fase1.js?v=guia2"></script>
+    <script src="/front/fase2.js?v=guia2"></script>
     <script src="/front/fase3.js?v=sesiones2"></script>
     <script src="/front/fase4.js"></script>
-    <script src="/front/fase5.js?v=sesiones2"></script>
-    <script src="/front/app.js?v=privado3"></script>
+    <script src="/front/fase5.js?v=pasos"></script>
+    <script src="/front/contexto.js"></script>
+    <script src="/front/cierre.js"></script>
+    <script src="/front/app.js?v=cierre"></script>
   </body>
 </html>

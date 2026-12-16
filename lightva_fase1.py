@@ -456,7 +456,8 @@ def orientacion_local(contexto):
             if varias else
             f"Define qué patrón de {vars_txt} quieres responder (evolución, ciclo o distribución)."
         )
-        cobertura = contexto.get("perfil", {}).get("tiempo") or {}
+        perfil = contexto.get("perfil", {})
+        cobertura = perfil.get("tiempo") or dict(zip(("inicio", "fin"), perfil.get("cobertura") or []))
         rango = ""
         if cobertura.get("inicio") and cobertura.get("fin"):
             rango = f" ({str(cobertura['inicio'])[:4]}–{str(cobertura['fin'])[:4]})"

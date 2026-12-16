@@ -14,6 +14,7 @@ from fase5 import registrar_fase5
 from hallazgos_f4 import revisar_hallazgos, orientar_hallazgos, mejorar_redaccion
 from trazas import registrar_trazas
 from registro import registrar_estudio
+from contexto_dataset import crear_ficha
 from experimento_lightva import registrar_experimento
 from lightva_fase1 import ErrorPlan, orientacion_local, perfilar_datos, planificar
 
@@ -29,64 +30,61 @@ if not CSV_PATH.is_absolute():
 if not CSV_PATH.is_file():
     raise FileNotFoundError(f"No se encontró el dataset: {CSV_PATH}. Configura SIGAD_CSV_PATH.")
 df = pd.read_csv(CSV_PATH)
+app.extensions["contexto_dataset"] = crear_ficha(df, CSV_PATH)
 
 
 def evaluar_problema(respuesta, contexto):
     return evaluar_problema_groq(respuesta, contexto)
 
 
-@lru_cache(maxsize=1)
-def perfil_lightva_fase1():
+@lru_cache(maxsize=2)
+def perfil_lightva_fase1(local=False):
+    if local:
+        # N2 no genera operaciones ni ventanas anuales. Usa la cobertura ya calculada.
+        explorador = app.extensions["fase1"]["explorador"]
+        temporal = explorador.perfil["temporal"]
+        return {
+            "filas": len(df),
+            "columnas": {v["columna"]: {
+                "tipo": str(df[v["columna"]].dtype), "faltantes": v["faltantes"],
+                "unicos": int(df[v["columna"]].nunique()),
+            } for v in explorador.perfil["variables"]},
+            "tiempo": {k: temporal[k] for k in ("inicio", "fin")} if temporal["inicio"] else None,
+        }
     return perfilar_datos(df)
 
 
 def planificar_problema(nivel, **contexto):
-    perfil = perfil_lightva_fase1()
-    # Nivel 2 (Orientar) se calcula instantáneamente por tipo de gráfico y variables activas (0 ms, sin consumir cuota Groq).
-    if nivel == 2:
+    local = nivel == 2 and os.getenv("SIGAD_F1_N2", "local").lower() == "local"
+    perfil = perfil_lightva_fase1(local)
+    if local:
         plan, _ = planificar(perfil, nivel, proveedor=orientacion_local, **contexto)
         plan["origen"] = "local"
         return plan
     try:
         plan, _ = planificar(perfil, nivel, **contexto)
-    except ErrorPlan:
+        plan["origen"] = "llm"
+        return plan
+    except Exception as error:
+        if nivel == 2:
+            app.logger.warning(
+                "Planificador F1 N2: fallo/indisponibilidad del proveedor LLM (%s); activando respaldo local determinista.",
+                type(error).__name__,
+            )
+            plan, _ = planificar(perfil, nivel, proveedor=orientacion_local, **contexto)
+            plan["origen"] = "respaldo_local"
+            return plan
         raise
-    return plan
 
 
 registrar_fase1(app, df, evaluar_problema, planificador=planificar_problema)
 
 
-def evaluar_plan_local_respaldo(propuesta, entrada):
-    """Evaluador determinista de respaldo si todos los modelos Groq alcanzan cuota 429."""
-    seleccion = entrada.get("seleccion_usuario") or {}
-    contexto = entrada.get("contexto_verificable") or {}
-    plan_ref = entrada.get("plan_referencia_lightva") or {}
-    variables = list(seleccion.get("variables") or plan_ref.get("variables_objetivo") or [])
-    if not variables:
-        variables = [v["columna"] for v in contexto.get("variables", [])[:1]]
-    return {
-        "criterios": {
-            "coherencia": {"puntuacion": 2, "explicacion": "Plan alineado con tu pregunta y variables confirmadas."},
-            "calidad": {"puntuacion": 2, "explicacion": "Estrategia de calidad adecuada para el diagnóstico del CSV."},
-            "transformaciones": {"puntuacion": 2, "explicacion": "Decisiones de escala y fecha coherentes con los datos."},
-            "estrategia": {"puntuacion": 2, "explicacion": "Enfoque de análisis viable para responder el Goal."},
-        },
-        "variables_utilizadas": variables,
-        "feedback": "Tu plan es viable y apoya directamente a lograr tu pregunta confirmada.",
-        "plan": None,
-    }
-
-
 def evaluar_plan(propuesta, entrada):
-    try:
-        return MotorAnalisis().evaluar_plan_fase2(propuesta, entrada)
-    except Exception as error:
-        status = getattr(error, "status_code", None) or getattr(getattr(error, "response", None), "status_code", None)
-        if status == 429 and (entrada.get("seleccion_usuario") or {}).get("variables"):
-            app.logger.warning("Evaluación F2: cuota Groq agotada en todos los modelos; usando verificación local con guardas.")
-            return evaluar_plan_local_respaldo(propuesta, entrada)
-        raise
+    # Algoritmo 1 (Caso fallo_llm): ante fallo o cuota 429 del proveedor LLM,
+    # nunca fabricar calificaciones sintéticas que alteren BKT ni consuman opportunity_id;
+    # se propaga el error reintentable para que fase2.py preserve el estado intacto.
+    return MotorAnalisis().evaluar_plan_fase2(propuesta, entrada)
 
 
 def generar_apoyo_plan(entrada):
@@ -329,6 +327,7 @@ def generar_apoyo_conclusion(entrada):
 
 
 registrar_trazas(app)
+app.config["ORIGEN_APOYO_F2"] = "local"
 registrar_fase2(app, evaluar_plan, generar_apoyo_plan, recomendar=recomendar_plan)
 registrar_fase3(app, evaluar=evaluar_datos, generar=None)
 registrar_fase4(app, evaluar=evaluar_analisis,

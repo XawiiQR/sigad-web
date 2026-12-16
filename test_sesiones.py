@@ -11,6 +11,7 @@ from flask import Flask
 from registro import registrar_estudio
 from fase1 import registrar_fase1
 from trazas import registrar_trazas
+from contexto_dataset import crear_ficha
 
 
 class TestSesiones(unittest.TestCase):
@@ -45,6 +46,37 @@ class TestSesiones(unittest.TestCase):
         a = cliente.post('/api/fase1/accion',headers=h,json={'accion':'ayuda','revision':0})
         self.assertEqual(a.status_code, 403 if ruta=='/sin-ayuda' else 200)
         return codigo,token
+
+    def test_contexto_comun_sin_avances(self):
+        ficha = crear_ficha(pd.read_csv('Data/Data.csv'), 'Data/Data.csv')
+        self.app.extensions['contexto_dataset'] = ficha
+        self.assertEqual(ficha['estaciones'], 1)
+        self.assertIn('aire', ficha['titulo'])
+        variables = [v for grupo in ficha['grupos'] for v in grupo['variables']]
+        self.assertEqual(len(variables), ficha['campos'])
+        self.assertTrue(all(len(v) == 4 and all(v) for v in variables))
+        cliente = self.app.test_client()
+        for ruta in ('/sin-ayuda', '/con-ayuda'):
+            info = self.iniciar(cliente, ruta)
+            self.assertEqual(info['contexto'], ficha)
+            h = {'X-SiGAD-Practica': ruta}
+            r = cliente.post('/api/actividad', headers=h,
+                             json=dict(codigo=info['codigo'], fase=0, segundos=12))
+            self.assertEqual(r.status_code, 200)
+            self.assertFalse(cliente.get('/api/mi-sesion', headers=h).json['tokens'])
+            with self.app.extensions['estudio'].conexion() as sql:
+                evento = sql("SELECT * FROM eventos WHERE codigo=?", (info['codigo'],)).fetchone()
+                self.assertEqual((evento['accion'], evento['fase'], evento['detalle']),
+                                 ('tiempo_contexto', 0, '12'))
+
+    def test_contexto_otro_esquema(self):
+        df = pd.DataFrame({'fecha': ['2026-12-01'], 'ventas': [10]})
+        for ruta in ('Data/Data.csv', 'ventas.csv'):
+            ficha = crear_ficha(df, ruta)
+            self.assertNotIn('aire', ficha['titulo'])
+            self.assertEqual(ficha['campos'], 2)
+            self.assertIn('01/12/2026', ficha['periodo'])
+            self.assertIsNone(ficha['estaciones'])
 
     def test_dos_pestanas(self):
         c = self.app.test_client()

@@ -4,7 +4,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from openai import OpenAI
+from functools import cached_property
 import prompts 
 from dotenv import dotenv_values, load_dotenv
 
@@ -148,10 +148,15 @@ class MotorAnalisis:
     def __init__(self, *, max_retries=2):
         # La dirección base de tu servidor API
         self.base_url = "http://127.0.0.1:5000/api"
-        self.client = OpenAI(base_url="https://api.groq.com/openai/v1",
-                             api_key=clave_groq(), max_retries=max_retries)
+        self.max_retries = max_retries
         # Alternativa a GPT-OSS cuando ese modelo alcanza su cupo diario en Groq.
         self.modelo = "openai/gpt-oss-20b"
+
+    @cached_property
+    def client(self):
+        from openai import OpenAI
+        return OpenAI(base_url="https://api.groq.com/openai/v1",
+                      api_key=clave_groq(), max_retries=self.max_retries)
 
     def evaluar_plan_fase2(self, propuesta, entrada):
         """Valora la rúbrica del Plan con rotación automática de modelos Groq ante 429."""

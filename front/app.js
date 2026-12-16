@@ -8,9 +8,10 @@ const $ = (selector) => document.querySelector(selector);
 const conversation = $('#conversation');
 const interaction = $('#interaction');
 let faseActual = 0, segundos = 0, ultimaActividad = Date.now();
-function guardarTiempo() {
-  if (!segundos || !faseActual) return;
-  const body = JSON.stringify({codigo: PARTICIPANT_ID, fase: faseActual, segundos});
+const leyendoContexto = () => $('#contexto').open;
+function guardarTiempo(fase = leyendoContexto() ? 0 : faseActual) {
+  if (!segundos) return;
+  const body = JSON.stringify({codigo: PARTICIPANT_ID, fase, segundos});
   segundos = 0;
   return fetch('/api/actividad', {method:'POST', headers:{'Content-Type':'application/json','X-SiGAD-Practica':PRACTICA}, body, keepalive:true});
 }
@@ -24,7 +25,7 @@ for (const evento of ['pointerdown','keydown','wheel','touchstart']) {
   window.addEventListener(evento, () => { ultimaActividad = Date.now(); }, {passive:true});
 }
 setInterval(() => {
-  if (faseActual && document.hasFocus() && !document.hidden && Date.now()-ultimaActividad < 60000) {
+  if ((faseActual || leyendoContexto()) && document.hasFocus() && !document.hidden && Date.now()-ultimaActividad < 60000) {
     if (++segundos >= 30) guardarTiempo();
   }
 }, 1000);
@@ -152,19 +153,19 @@ async function startPhase4(originF3) {
 }
 
 async function startPhase5(originF4) {
-  setScreen('Sustenta tu conclusión final', 'Conclusión', 'Responde al Goal con evidencia verificada, limitaciones y rigor.');
+  setScreen('Construye tu conclusión', 'Conclusión', 'Responde tu pregunta, muestra tus cifras y explica hasta dónde llega tu respuesta.');
   entrar(5);
   $('#timer').hidden = true;
   window.phase5Controller = new SigadPhase5(conversation, api, originF4, {
     mode: APP_MODE,
     onState: s => {
-      if (s.completada && !$('#vinculo').open) $('#vinculo').showModal();
       setLevel(s.motor?.nivel ?? s.nivel);
       $('#session-status').textContent = s.completada
         ? 'Ciclo PPDAC completado'
         : (s.motor?.nombre_nivel || 'Conclusión');
     },
     onHistory: addHistory,
+    onFinish: () => $('#vinculo').showModal(),
     onBack: () => startPhase4(window.phase4Controller?.originF3 || sessionStorage.getItem('sigad_fase3_sesion'))
   });
   try { await window.phase5Controller.mount(); }
@@ -183,6 +184,7 @@ async function restartPhase1() {
   $('#timer').hidden = true;
   $('#session-status').textContent = 'Cargando exploración…';
   window.phase1Controller = new SigadPhase1(conversation, api, {
+    perfilInicial: state.perfilInicial,
     onState: (session) => {
       setLevel(session.motor.nivel);
       $('#session-status').textContent = session.completada ? 'Pregunta justificada' : session.motor.nombre_nivel;
@@ -195,39 +197,45 @@ async function restartPhase1() {
       startPhase2();
     },
   });
+  state.perfilInicial = null;
   await window.phase1Controller.mount();
 }
 
 async function init() {
-  $('#vinculo').oncancel = e => e.preventDefault();
-  $('#informe-final').onclick = () => window.phase5Controller.downloadReport();
-  $('#entrega-final').onsubmit = async e => {
-    e.preventDefault();
-    const form = e.currentTarget, boton = form.querySelector('button');
-    if (boton.disabled) return;
-    boton.disabled = true;
-    $('#aviso-dni').textContent = 'Guardando…';
-    try {
-      await guardarTiempo();
-      await api('/api/vincular', {method:'POST', body:JSON.stringify({
-        codigo:PARTICIPANT_ID, dni:form.elements.dni.value
-      })});
-      faseActual = 0;
-      form.reset();
-      sessionStorage.clear();
-      const titulo = document.createElement('h2');
-      titulo.id = 'titulo-vinculo';
-      titulo.textContent = 'Práctica vinculada al pretest';
-      const fin = document.createElement('p');
-      fin.textContent = 'Tu entrega quedó registrada. Ya puedes cerrar esta pestaña.';
-      form.replaceChildren(titulo, fin);
-    } catch (err) {
-      $('#aviso-dni').textContent = err.status ? err.message : 'No se confirmó la entrega. Revisa la conexión y vuelve a intentar.';
-      boton.disabled = false;
-    }
-  };
-  await api('/api/iniciar',{method:'POST',body:JSON.stringify({ruta:PRACTICA})});
+  configurarEntrega($('#vinculo'), async dni => {
+    await guardarTiempo();
+    const informe = await window.phase5Controller.prepararInforme();
+    await api('/api/vincular', {method:'POST', body:JSON.stringify({codigo:PARTICIPANT_ID, dni})});
+    faseActual = 0;
+    segundos = 0;
+    sessionStorage.clear();
+    return informe;
+  });
+  const params = new URLSearchParams(location.search);
+  const pedirNueva = params.get('nueva') === '1';
+  if (pedirNueva) {
+    sessionStorage.clear();
+    history.replaceState(null, '', PRACTICA);
+  }
+  await api('/api/iniciar',{method:'POST',body:JSON.stringify({ruta:PRACTICA, ...(pedirNueva ? {nueva: true} : {})})});
   const info = await api('/api/mi-sesion');
+  if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+    let btnNueva = $('#btn-nueva-local');
+    if (!btnNueva) {
+      btnNueva = document.createElement('button');
+      btnNueva.id = 'btn-nueva-local';
+      btnNueva.type = 'button';
+      btnNueva.textContent = '↻ Nueva sesión local';
+      btnNueva.title = 'Reinicia desde Fase 1 Nivel 1 sin borrar cookies manualmente';
+      Object.assign(btnNueva.style, {
+        padding: '5px 10px', fontSize: '12px', fontWeight: '700',
+        background: '#ffffff', color: '#0f766e', border: '1px solid #99f6e4',
+        borderRadius: '8px', cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,.08)',
+      });
+      btnNueva.onclick = () => { location.href = `${PRACTICA}?nueva=1`; };
+      $('#barra-datos').append(btnNueva);
+    }
+  }
   PARTICIPANT_ID = info.codigo;
   APP_MODE = info.modo;
   window.SIGAD_CONFIG = {modo: APP_MODE, participant_id: PARTICIPANT_ID};
@@ -240,6 +248,14 @@ async function init() {
     else sessionStorage.removeItem(key);
   }
   $('#history-toggle').addEventListener('click', () => $('#history').classList.toggle('is-hidden'));
+  if (info.contexto) {
+    const presentar = prepararContexto(info.contexto);
+    if (!Object.keys(info.tokens).length) {
+      // Solo datos del CSV. La sesión de F1 comienza cuando termina la lectura.
+      state.perfilInicial = api('/api/fase1/perfil').catch(() => null);
+      await presentar();
+    }
+  }
   if (info.fase === 5) return startPhase5(info.tokens[4]);
   if (info.fase === 4) return startPhase4(info.tokens[3]);
   if (info.fase === 3) return startPhase3(info.tokens[2]);

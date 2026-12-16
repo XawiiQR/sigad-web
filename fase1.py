@@ -72,7 +72,13 @@ class Explorador:
         self.roles = {str(c): self.rol(c) for c in df.columns}
         self.numericas = [str(c) for c in df.columns if self.roles[str(c)] == "medida"]
         self.categoricas = [str(c) for c in df.columns if self.roles[str(c)] == "categoria"]
+        # El explorador trabaja sobre una copia fija. Reutilizar el perfil en cada gráfico.
+        self._opciones = {}
+        self._medidas = {c: self.numerica(c) for c in self.numericas}
+        self._validas = {c: serie.notna() for c, serie in self._medidas.items()}
+        self._varian = {c: serie.nunique() > 1 for c, serie in self._medidas.items()}
         self.perfil = self._perfil()
+        del self._medidas, self._validas, self._varian
         self.cache = OrderedDict()
         self.lock = threading.RLock()
 
@@ -110,6 +116,11 @@ class Explorador:
     def opciones(self, col):
         if col not in self.roles:
             raise ValueError("Columna inexistente.")
+        if col not in self._opciones:
+            self._opciones[col] = self._calcular_opciones(col)
+        return self._opciones[col]
+
+    def _calcular_opciones(self, col):
         rol = self.roles[col]
         if rol != "medida":
             motivo = {"identificador": "Identifica registros; no representa una medida.",
@@ -119,20 +130,20 @@ class Explorador:
             opciones = {vista: {"disponible": False, "motivo": motivo} for vista in VISTAS}
             if rol == "categoria":
                 opciones["frecuencias"] = {"disponible": bool(self.df[col].notna().any()), "motivo": "Cuenta registros por categoría, incluso si solo hay una."}
-                pares = [c for c in self.numericas if (self.df[col].notna() & self.numerica(c).notna()).any()]
+                presentes = self.df[col].notna()
+                pares = [c for c in self.numericas if (presentes & self._validas[c]).any()]
                 opciones["comparacion"] = {"disponible": bool(pares), "pares": pares,
                     "motivo": "Compara la media de una medida entre categorías; una sola categoría no permite contrastes."}
             return opciones
-        s = self.numerica(col)
-        validas = s.notna()
+        s = self._medidas[col]
+        validas = self._validas[col]
         temporal = validas & self.fechas.notna()
         fechas = self.fechas[temporal]
         hay_tiempo = fechas.nunique() >= 2
         meses = fechas.dt.to_period("M").nunique()
         pares = [c for c in self.numericas if c != col and
-                 (validas & self.numerica(c).notna()).sum() >= 3 and
-                 self.numerica(c).nunique() > 1]
-        activa = s.nunique() > 1
+                 self._varian[c] and (validas & self._validas[c]).sum() >= 3]
+        activa = self._varian[col]
         return {
             "frecuencias": {"disponible": False, "motivo": "Selecciona una categoría."},
             "comparacion": {"disponible": False, "motivo": "Selecciona una categoría y una medida."},
@@ -155,7 +166,7 @@ class Explorador:
             grupo = ("Tiempo e identificadores" if col.lower() in NO_ANALITICAS else
                      "Contaminación" if col in {"PM2.5", "PM10", "SO2", "NO2", "CO", "O3"} else
                      "Meteorología" if col in {"TEMP", "PRES", "DEWP", "RAIN", "wd", "WSPM"} else "Otras")
-            s = self.numerica(col) if col in self.numericas else self.df[col]
+            s = self._medidas[col] if col in self.numericas else self.df[col]
             variables.append({"columna": col, "nombre": nombre, "descripcion": descripcion,
                               "grupo": grupo, "numerica": col in self.numericas, "rol": self.roles[col],
                               "uso": self.opciones(col)["frecuencias"]["motivo"] if self.roles[col] != "medida" else "Medida numérica para analizar.",
@@ -364,18 +375,41 @@ def validar_evaluacion(resultado, columnas):
     if not isinstance(criterios, dict) or set(criterios) != set(HABILIDADES):
         raise ValueError("La rúbrica debe contener un objeto con los cuatro criterios.")
     if type(resultado.get("es_viable")) is not bool:
-        raise ValueError("Falta la decisión de viabilidad.")
+        if isinstance(resultado.get("es_viable"), str) and resultado["es_viable"].strip().lower() in ("true", "false"):
+            resultado["es_viable"] = resultado["es_viable"].strip().lower() == "true"
+        else:
+            raise ValueError("Falta la decisión de viabilidad.")
     if not isinstance(resultado.get("pregunta_formulada"), str) or not resultado["pregunta_formulada"].strip():
         raise ValueError("Falta la pregunta formulada.")
-    if resultado.get("vista_sugerida") not in VISTAS:
-        raise ValueError("La vista sugerida no es válida.")
+    vista_raw = str(resultado.get("vista_sugerida") or "").strip().lower()
+    vista_norm = (
+        vista_raw.replace("ó", "o").replace("í", "i").replace("á", "a").replace("é", "e").replace("ú", "u")
+    )
+    alias_vistas = {
+        "ciclicos": "ciclicidad",
+        "ciclico": "ciclicidad",
+        "temporal": "evolucion",
+        "comparar": "comparacion",
+        "relacion": "relaciones",
+        "frecuencia": "frecuencias",
+    }
+    vista_norm = alias_vistas.get(vista_norm, vista_norm)
+    if vista_norm not in VISTAS:
+        raise ValueError(f"La vista sugerida no es válida: {resultado.get('vista_sugerida')!r}")
+    resultado["vista_sugerida"] = vista_norm
     aplicables = []
     for criterio in resultado["criterios"].values():
         if not isinstance(criterio, dict):
             raise ValueError("Puntuación inválida.")
         punt = criterio.get("puntuacion")
+        if isinstance(punt, str) and punt.strip() in ("0", "1", "2"):
+            punt = int(punt.strip())
+            criterio["puntuacion"] = punt
+        elif isinstance(punt, float) and punt in (0.0, 1.0, 2.0):
+            punt = int(punt)
+            criterio["puntuacion"] = punt
         if punt is not None and (type(punt) is not int or punt not in (0, 1, 2)):
-            raise ValueError("Puntuación inválida.")
+            raise ValueError(f"Puntuación inválida: {punt!r}")
         if not isinstance(criterio.get("explicacion"), str) or not criterio["explicacion"].strip():
             raise ValueError("Falta explicación del criterio.")
         if punt is not None:
@@ -386,7 +420,27 @@ def validar_evaluacion(resultado, columnas):
     # metodología: los criterios aplicables deben alcanzar la puntuación máxima.
     resultado["es_viable"] = all(criterio["puntuacion"] == 2 for criterio in aplicables)
     utilizadas = resultado.get("variables_utilizadas")
-    if not isinstance(utilizadas, list) or not utilizadas or any(not isinstance(c, str) or c not in columnas for c in utilizadas):
+    cols_por_lower = {str(c).lower(): str(c) for c in columnas}
+    alias_tiempo = {"hora": "hour", "mes": "month", "año": "year", "anio": "year", "dia": "day", "día": "day"}
+    if isinstance(utilizadas, list):
+        normalizadas = []
+        for c in utilizadas:
+            if not isinstance(c, str) or not c.strip():
+                raise ValueError(f"Variable inválida en variables_utilizadas: {c!r}")
+            limpia = c.strip()
+            if limpia in columnas:
+                normalizadas.append(limpia)
+            elif limpia.lower() in cols_por_lower:
+                normalizadas.append(cols_por_lower[limpia.lower()])
+            elif limpia.lower() in alias_tiempo and alias_tiempo[limpia.lower()] in cols_por_lower:
+                normalizadas.append(cols_por_lower[alias_tiempo[limpia.lower()]])
+            elif limpia.lower() in ("fecha", "datetime", "tiempo") and any(t in cols_por_lower for t in ("year", "month", "day", "hour")):
+                continue
+            else:
+                raise ValueError(f"El evaluador devolvió variable inexistente: {limpia!r}")
+        utilizadas = list(dict.fromkeys(normalizadas))
+        resultado["variables_utilizadas"] = utilizadas
+    if not isinstance(utilizadas, list) or not utilizadas:
         raise ValueError("El evaluador devolvió variables inexistentes o un esquema incompleto.")
     if not isinstance(resultado.get("feedback"), str) or not resultado["feedback"].strip():
         raise ValueError("Falta retroalimentación.")
@@ -810,19 +864,28 @@ def registrar_fase1(app, df, evaluar, recomendar=None, prescribir=None, generar_
             s.pop("plan_vigente", None)
             fijar_prescripcion(s)
             s["revision"] += 1
-            return jsonify(estado(s))
+            if not (datos.get("incluir_apoyo") is True and planificador is not None
+                    and s["motor"].nivel == 2 and not s["completada"]
+                    and s.get("modo_sesion") == "entrenamiento"):
+                return jsonify(estado(s))
+            revision = s["revision"]
+        # Generar fuera del bloqueo. Un solo guardado incluye acción, plan y trazas.
+        return generar_guia(revision)
 
     @app.post('/api/fase1/apoyo')
     def apoyo_f1():
         datos = request.get_json(silent=True)
         if not isinstance(datos, dict):
             return jsonify(error="Solicitud inválida."), 400
+        return generar_guia(datos.get("revision"))
+
+    def generar_guia(revision):
         with lock:
             try:
                 s = recuperar()
             except KeyError:
                 return jsonify(error="Sesión no encontrada."), 404
-            if s["ocupada"] or datos.get("revision") != s["revision"]:
+            if s["ocupada"] or revision != s["revision"]:
                 return jsonify(error="La sesión cambió. Actualiza e intenta nuevamente."), 409
             if planificador is not None:
                 if s["completada"] or s["motor"].nivel == 1 or s.get("plan_vigente"):
@@ -1027,8 +1090,8 @@ def registrar_fase1(app, df, evaluar, recomendar=None, prescribir=None, generar_
             if status is None:
                 status = getattr(getattr(error, "response", None), "status_code", None)
             diagnostico = getattr(error, "codigo_proveedor", type(error).__name__)
-            app.logger.warning("Falló la evaluación de la fase 1: %s (HTTP %s)",
-                               diagnostico, status)
+            app.logger.warning("Falló la evaluación de la fase 1: %s | detalle=%s (HTTP %s)",
+                               diagnostico, error, status)
             with lock:
                 s["ocupada"] = False
             if status == 429:

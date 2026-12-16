@@ -65,6 +65,22 @@ class Registro:
         self.base = carpeta / 'estudio.sqlite3'
         self.firma = clave_local(carpeta, 'SIGAD_SECRET_KEY').encode()
         self.admin = clave_local(carpeta, 'SIGAD_ADMIN_KEY')
+        if self.url:
+            from psycopg.rows import dict_row
+            opciones = dict(row_factory=dict_row, connect_timeout=10, prepare_threshold=None)
+            if os.getenv("RENDER"):
+                opciones["sslmode"] = "require"
+            try:
+                from psycopg_pool import ConnectionPool
+            except ImportError:
+                # Compatibilidad con instalaciones locales anteriores.
+                from psycopg import connect
+                self.abrir = lambda: connect(self.url, **opciones)
+            else:
+                self.pool = ConnectionPool(self.url, kwargs=opciones, min_size=1, max_size=4,
+                                           timeout=12, max_idle=120,
+                                           check=ConnectionPool.check_connection, open=True)
+                self.abrir = self.pool.connection
         with self.conexion() as sql:
             if self.url and os.getenv("SIGAD_PRIVATE_SCHEMA") == "1":
                 sql("CREATE SCHEMA IF NOT EXISTS sigad_estudio")
@@ -110,18 +126,17 @@ class Registro:
     @contextmanager
     def conexion(self):
         if self.url:
-            import psycopg
-            from psycopg.rows import dict_row
-            db = psycopg.connect(self.url, row_factory=dict_row, connect_timeout=10,
-                                 prepare_threshold=None, **({"sslmode":"require"} if os.getenv("RENDER") else {}))
-            if os.getenv("SIGAD_PRIVATE_SCHEMA") == "1":
-                db.execute("SET LOCAL search_path TO sigad_estudio")
-        else:
-            db = sqlite3.connect(self.base, timeout=20)
-            db.row_factory = sqlite3.Row
-            db.execute('PRAGMA foreign_keys=ON')
+            # connection() confirma o revierte la transacción antes de devolver la conexión.
+            with self.abrir() as db:
+                if os.getenv("SIGAD_PRIVATE_SCHEMA") == "1":
+                    db.execute("SET LOCAL search_path TO sigad_estudio")
+                yield lambda q, args=(): db.execute(q.replace('?', '%s'), args)
+            return
+        db = sqlite3.connect(self.base, timeout=20)
+        db.row_factory = sqlite3.Row
         try:
-            yield lambda q, args=(): db.execute(q.replace('?', '%s') if self.url else q, args)
+            db.execute('PRAGMA foreign_keys=ON')
+            yield lambda q, args=(): db.execute(q, args)
             db.commit()
         finally:
             db.close()
@@ -279,10 +294,15 @@ def registrar_estudio(app, directo=False):
                 abort(400)
             if not grupo and request.headers.get('X-SiGAD-Practica'):
                 abort(400)
+            reiniciar_local = (
+                bool(datos.get('nueva'))
+                and not reg.url
+                and not os.getenv('RENDER')
+            )
             with reg.conexion() as sql:
                 # Recuperar una práctica previa al despliegue solo en su modalidad original.
-                anterior = session
-                if grupo and not session.get('codigo'):
+                anterior = None if reiniciar_local else session
+                if not reiniciar_local and grupo and not session.get('codigo'):
                     anterior = SecureCookieSessionInterface().open_session(app, request)
                 if anterior and anterior.get('codigo'):
                     actual = sql('SELECT grupo,activa FROM personas WHERE codigo=? AND acceso=?',
@@ -348,6 +368,7 @@ def registrar_estudio(app, directo=False):
 
     @app.before_request
     def acceso():
+        g.inicio_peticion = time.perf_counter()
         ruta = request.path
         if request.method not in ('GET', 'HEAD'):
             if request.headers.get('Sec-Fetch-Site') == 'cross-site' or not request.is_json:
@@ -405,6 +426,8 @@ def registrar_estudio(app, directo=False):
                 return jsonify(error='El participante cambió. Recarga la página.'), 409
             request.environ['HTTP_X_SIGAD_PARTICIPANT'] = p['codigo']
             request.environ['HTTP_X_SIGAD_MODE'] = p['grupo']
+            if request.method == 'GET' and ruta in ('/api/fase1/perfil', '/api/fase1/grafico'):
+                return
             for row in sql('SELECT * FROM avances WHERE codigo=? AND fase BETWEEN ? AND ?',
                            (p['codigo'], fase - int(inicio), fase)):
                 n = row['fase']
@@ -419,11 +442,17 @@ def registrar_estudio(app, directo=False):
 
     @app.after_request
     def finalizar(respuesta):
+        antes_guardar = time.perf_counter()
         if respuesta.status_code < 400:
             guardada = reg.guardar(respuesta)
             if isinstance(guardada, tuple):
                 respuesta = app.make_response(guardada)
-        respuesta.headers['Cache-Control'] = 'no-store'
+        if request.path.startswith('/api/') and hasattr(g, 'inicio_peticion'):
+            proceso = (antes_guardar - g.inicio_peticion) * 1000
+            guardado = (time.perf_counter() - antes_guardar) * 1000
+            respuesta.headers['Server-Timing'] = f'proceso;dur={proceso:.1f}, guardado;dur={guardado:.1f}'
+        estatico = request.endpoint == 'archivos_front' and request.path.endswith(('.js', '.css'))
+        respuesta.headers['Cache-Control'] = 'public, no-cache' if estatico and respuesta.status_code in (200, 304) else 'no-store'
         respuesta.headers['X-Content-Type-Options'] = 'nosniff'
         respuesta.headers['X-Frame-Options'] = 'DENY'
         return respuesta
@@ -491,18 +520,19 @@ def registrar_estudio(app, directo=False):
             tokens = {str(r['fase']): r['token'] for r in sql(
                 'SELECT fase,token FROM avances WHERE codigo=?', (p['codigo'],))}
         return jsonify(codigo=p['codigo'], modo=p['grupo'], jornada=p['jornada'],
-                       fase=p['fase'], tokens=tokens)
+                       fase=p['fase'], tokens=tokens, contexto=app.extensions.get('contexto_dataset'))
 
     @app.post('/api/actividad')
     def actividad():
         datos = request.get_json()
         p = g.persona
         segundos = datos.get('segundos')
+        fase = datos.get('fase')
         if (datos.get('codigo') != p['codigo'] or type(segundos) is not int
-                or not 1 <= segundos <= 30 or datos.get('fase') not in range(1, 6)):
+                or not 1 <= segundos <= 30 or type(fase) is not int or fase not in range(6)):
             return jsonify(error='Intervalo no válido.'), 400
         with reg.conexion() as sql:
-            reg.evento(sql, p, 'tiempo_activo', datos['fase'], segundos)
+            reg.evento(sql, p, 'tiempo_activo' if fase else 'tiempo_contexto', fase, segundos)
         return jsonify(ok=True)
 
     registrar_panel(app, reg)

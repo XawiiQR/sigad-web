@@ -27,6 +27,8 @@ window.SigadPhase2 = class {
     this._neighborReq = 0;
     this.activeAnalisisPreview = '';
     this.varsDrawerOpen = false;
+    this.focusStep = 1;
+    this.interactedStep = 0;
     this.choices = { analisis: [], faltantes: '', atipicos: '', escalas: '' };
   }
 
@@ -762,7 +764,7 @@ window.SigadPhase2 = class {
   }
 
   async requestHelp(accion = 'ayuda') {
-    const ok = await this.mutate('accion', { accion });
+    const ok = await this.mutate('accion', { accion, incluir_apoyo: true });
     if (!ok || this.destroyed) return;
     this.callbacks.onHistory(`Fase 2: ${accion}; ${this.session.motor.nombre_nivel}; BKT sin cambio`);
     if (this.session.motor.nivel === 4) {
@@ -859,6 +861,9 @@ window.SigadPhase2 = class {
     this.interaction.replaceChildren();
     this.host.setAttribute('aria-busy', String(this.busy));
 
+    const esControl = window.SIGAD_CONFIG?.modo === 'control' || s.modo_sesion === 'control';
+    this.host.classList.add('f1-spotlight-on');
+
     // Cabecera limpia en 1 sola línea (igual que Fase 1)
     const header = this.el('div', null, 'f1-header');
     const brand = this.el('span', 'SiGAD', 'f1-brand');
@@ -871,7 +876,24 @@ window.SigadPhase2 = class {
       if (i === 1) sp.setAttribute('aria-current', 'step');
       nav.append(sp);
     });
-    header.append(brand, nav, window.sigadTarea(2, s));
+    const stepGuide = document.createElement('nav');
+    stepGuide.className = 'f1-step-guide';
+    stepGuide.setAttribute('aria-label', 'Pasos de esta fase');
+    stepGuide.hidden = false;
+    [
+      [1, 'Observa evidencia'],
+      [2, 'Arma tu plan'],
+      [3, 'Confirma el plan'],
+    ].forEach(([n, txt], idx) => {
+      if (idx > 0) stepGuide.append(this.el('span', '→', 'f1-step-arrow'));
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.gotoStep = String(n);
+      b.append(this.el('b', String(n)), document.createTextNode(' ' + txt));
+      b.addEventListener('click', () => { this.focusStep = n; this.syncVisualFocus(steps); });
+      stepGuide.append(b);
+    });
+    header.append(brand, nav, window.sigadTarea(2, s, esControl), stepGuide);
     this.host.append(header);
 
     // Tablero en 1 pantalla · 2 lados (Gráfico vivo a la izquierda | Bloques de tu plan a la derecha)
@@ -879,11 +901,24 @@ window.SigadPhase2 = class {
 
     // Lado izquierdo: Evidencia visual viva
     const visualBox = this.el('section', null, 'f1-panel f2-visual-box');
+    visualBox.dataset.focusPanel = '1';
+    visualBox.addEventListener('pointerdown', () => { this.focusStep = 1; this.syncVisualFocus(steps); });
     const visTop = this.el('div', null, 'f1-exp-top');
-    visTop.append(this.el('h3', 'Evidencia en tus datos'));
+    const visTitleWrap = this.el('div', null, 'f2-head-title-wrap');
+    visTitleWrap.append(
+      this.el('span', '1', 'f1-step-dot'),
+      this.el('h3', 'Evidencia en tus datos'),
+      this.el('span', 'Observa aquí', 'f1-focus-pill'),
+    );
+    visTop.append(visTitleWrap);
     const viewTabs = this.el('div', null, 'f1-views');
     steps.forEach((item, i) => {
-      const b = this.btn(item.titulo, () => { this.step = i; this.render(); });
+      const b = this.btn(item.titulo, () => {
+        this.step = i;
+        this.interactedStep = Math.max(this.interactedStep, 1);
+        this.focusStep = 1;
+        this.render();
+      });
       b.setAttribute('aria-pressed', String(i === this.step));
       viewTabs.append(b);
     });
@@ -896,14 +931,26 @@ window.SigadPhase2 = class {
 
     // Lado derecho: Tu plan en 1 vista (sin pestañas obligatorias)
     const planBox = this.el('section', null, 'f1-panel f2-plan-box');
+    planBox.dataset.focusPanel = '2';
+    planBox.addEventListener('pointerdown', () => {
+      this.focusStep = 2;
+      this.interactedStep = Math.max(this.interactedStep, 1);
+      this.syncVisualFocus(steps);
+    });
     const isStepDone = id => {
       const v = this.choices[id];
       return Array.isArray(v) ? v.length > 0 : Boolean(v);
     };
     const doneCount = steps.filter(item => isStepDone(item.id)).length;
     const planTop = this.el('div', null, 'f1-exp-top');
-    planTop.append(
+    const planTitleWrap = this.el('div', null, 'f2-head-title-wrap');
+    planTitleWrap.append(
+      this.el('span', '2', 'f1-step-dot'),
       this.el('h3', s.completada ? 'Plan confirmado' : 'Arma tu plan'),
+      this.el('span', 'Decide aquí', 'f1-focus-pill'),
+    );
+    planTop.append(
+      planTitleWrap,
       this.el('span',
         s.completada ? '✓ Listo' : `${doneCount} / ${steps.length} listos`,
         'f3-pill-count' + (doneCount === steps.length || s.completada ? ' ready' : '')),
@@ -936,9 +983,15 @@ window.SigadPhase2 = class {
     }
 
     const bottomBar = this.el('section', null, 'f1-panel f2-bottom-bar');
+    bottomBar.dataset.focusPanel = '3';
+    bottomBar.addEventListener('pointerdown', () => { this.focusStep = 3; this.syncVisualFocus(steps); });
     const qSide = this.el('div', null, 'f2-bottom-q');
     const qMeta = this.el('div', null, 'f2-q-meta');
-    qMeta.append(this.el('span', 'Tu pregunta', 'f1-q-label'));
+    qMeta.append(
+      this.el('span', '3', 'f1-step-dot'),
+      this.el('span', 'Tu pregunta', 'f1-q-label'),
+      this.el('span', s.completada ? 'Continúa aquí' : 'Confirma aquí', 'f1-focus-pill'),
+    );
     this.selectedVars.forEach(v => qMeta.append(this.el('span', v, 'f2-var-pill')));
     if (!s.completada) {
       const toggleVars = this.btn(this.varsDrawerOpen ? 'Cerrar variables' : '+ Variables', () => {
@@ -954,9 +1007,9 @@ window.SigadPhase2 = class {
 
     if (!s.completada) {
       if (s.motor.nivel < 4 && window.SIGAD_CONFIG?.modo !== 'control') {
-        barActions.append(
-          this.btn(s.motor.nivel > 1 ? 'Más ayuda' : 'Ayuda', () => this.requestHelp('ayuda'), 'f2v3-btn'),
-        );
+        const helpBtn = this.btn(s.motor.nivel > 1 ? 'Más ayuda' : 'Ayuda', () => this.requestHelp('ayuda'), 'f2v3-btn');
+        helpBtn.dataset.helpButton = '1';
+        barActions.append(helpBtn);
       }
       if (s.motor.nivel === 4) {
         const adopt = this.btn(this.busy ? 'Guardando…' : 'Reintentar prescripción', () => this.adoptPrescribedPlan(), 'f2v3-btn primary');
@@ -978,6 +1031,50 @@ window.SigadPhase2 = class {
     bottomBar.append(qSide, barActions);
     bottomWrap.append(bottomBar);
     this.host.append(bottomWrap);
+    this.syncVisualFocus(steps);
+  }
+
+  syncVisualFocus(steps = this.stepConfigs()) {
+    if (!this.host) return;
+    const s = this.session;
+    const panels = this.host.querySelectorAll('[data-focus-panel]');
+    this.host.classList.add('f1-spotlight-on');
+    const isStepDone = id => {
+      const v = this.choices[id];
+      return Array.isArray(v) ? v.length > 0 : Boolean(v);
+    };
+    const doneCount = steps.filter(item => isStepDone(item.id)).length;
+    const allChosen = doneCount === steps.length && steps.length > 0;
+    let active = s?.completada ? 3 : this.focusStep;
+    const activeKey = String(active);
+    let preKey = null, postKey = null, pulsePost = false;
+    if (active === 1) {
+      postKey = '2';
+      pulsePost = this.interactedStep >= 1 || doneCount > 0;
+    } else if (active === 2) {
+      preKey = '1';
+      postKey = '3';
+      pulsePost = allChosen || s?.motor?.nivel === 4;
+    } else if (active === 3) {
+      preKey = '2';
+      postKey = null;
+    }
+    panels.forEach(p => {
+      const k = p.dataset.focusPanel;
+      const isT = k === activeKey, isPre = k === preKey, isPost = k === postKey;
+      p.classList.toggle('is-focal-target', isT);
+      p.classList.toggle('is-focal-pre', isPre);
+      p.classList.toggle('is-focal-post', isPost);
+      p.classList.toggle('is-next-nudge', isPost && pulsePost);
+      p.classList.toggle('is-focal-dimmed', !isT && !isPre && !isPost);
+    });
+    this.host.querySelectorAll('[data-goto-step]').forEach(btn => {
+      const k = String(btn.dataset.gotoStep);
+      btn.classList.toggle('is-active', activeKey === k);
+      btn.classList.toggle('is-pre', preKey === k);
+      btn.classList.toggle('is-post', postKey === k);
+      btn.classList.toggle('is-next-nudge', postKey === k && pulsePost);
+    });
 
     if (s.completada && s.plan && !this.finishedEmitted) {
       this.finishedEmitted = true;
@@ -997,10 +1094,49 @@ window.SigadPhase2 = class {
 
   renderVisualCard(card, steps) {
     const st = steps[this.step];
+    const esControl = window.SIGAD_CONFIG?.modo === 'control' || this.session?.modo_sesion === 'control';
+    const nivel = this.session?.motor?.nivel ?? 1;
+    if (!esControl && nivel >= 3) {
+      const cue = this.buildVisualCueN34(st);
+      if (cue) card.append(cue);
+    }
     if (st.id === 'analisis') this.renderAnalisisVisual(card);
     else if (st.id === 'faltantes') this.renderCoberturaVisual(card);
     else if (st.id === 'atipicos') this.renderAtipicosVisual(card);
     else this.renderEscalasVisual(card);
+  }
+
+  buildVisualCueN34(st) {
+    const cob = this.panorama?.cobertura_conjunta;
+    const q = this.quality;
+    const chips = [];
+    let msg = '';
+    if (st.id === 'faltantes' && cob) {
+      const totalF = Object.values(cob.faltantes_por_variable || {}).reduce((a, b) => a + b, 0);
+      const topCol = Object.entries(cob.faltantes_por_variable || {}).sort((a, b) => b[1] - a[1])[0];
+      chips.push(`Vacíos: ${totalF.toLocaleString('es-PE')}`, `Válidos: ${cob.porcentaje_validos}%`);
+      if (topCol && topCol[1] > 0) chips.push(`Mayor hueco: ${topCol[0]} (${topCol[1]})`);
+      msg = 'Zonas clave en el gráfico: observa dónde se concentran los huecos antes de elegir tratamiento.';
+    } else if (st.id === 'atipicos' && q?.numerica) {
+      chips.push(`Candidatos IQR: ${(q.atipicos || 0).toLocaleString('es-PE')}`);
+      if (q.limite_superior != null) chips.push(`Límite sup.: ${Number(q.limite_superior).toFixed(1)}`);
+      if (q.maximo != null) chips.push(`Máx.: ${Number(q.maximo).toFixed(1)}`);
+      msg = 'Puntos clave: los puntos naranjas superan 1.5×IQR; haz clic en uno para revisar sus vecinos.';
+    } else if (st.id === 'escalas') {
+      if (this.hasSeparateDateCols()) chips.push('Fecha separada: year/month/day/hour');
+      chips.push(`Variables numéricas: ${this.numericSelected().length}`);
+      msg = 'Zona clave: revisa si las magnitudes tienen escalas distintas y protege las columnas de fecha.';
+    } else if (st.id === 'analisis') {
+      chips.push(`Variables: ${this.selectedVars.join(', ')}`);
+      msg = 'Zona clave: observa qué patrón del gráfico responde directamente a tu pregunta (sin asumir causalidad).';
+    }
+    if (!chips.length && !msg) return null;
+    const box = this.el('div', null, 'sigad-chart-cue');
+    const row = this.el('div', null, 'sigad-chart-cue-chips');
+    row.append(this.el('span', `Guía visual N${this.session.motor.nivel}`, 'sigad-cue-badge'));
+    chips.forEach(c => row.append(this.el('span', c, 'sigad-cue-chip')));
+    box.append(row, this.el('p', msg));
+    return box;
   }
 
   renderAnalisisVisual(card) {
@@ -1034,14 +1170,16 @@ window.SigadPhase2 = class {
         svg.append(this.svgEl('text', { x: padL - 6, y: y(t) + 4, 'text-anchor': 'end', fill: '#5a6d85', 'font-size': 11 }, Number(t.toFixed(1))));
       });
       const slot = innerW / Math.max(1, grupos.length);
+      const esGuiadoN34 = window.SIGAD_CONFIG?.modo !== 'control' && (this.session?.motor?.nivel ?? 1) >= 3;
       grupos.forEach((g, i) => {
         const v = g.valores[primary];
         if (v == null) return;
         const x0 = padL + i * slot + 14;
         const bw = Math.max(16, slot - 28);
         const top = y(v);
-        svg.append(this.svgEl('rect', { x: x0, y: top, width: bw, height: Math.max(2, padT + innerH - top), rx: 6, fill: '#2259c9', opacity: 0.85 }));
-        svg.append(this.svgEl('text', { x: x0 + bw / 2, y: top - 5, 'text-anchor': 'middle', fill: '#132238', 'font-size': 11, 'font-weight': 600 }, String(v)));
+        const esMax = esGuiadoN34 && v === hi;
+        svg.append(this.svgEl('rect', { x: x0, y: top, width: bw, height: Math.max(2, padT + innerH - top), rx: 6, fill: esMax ? '#ea580c' : '#0f766e', opacity: esMax ? 0.94 : 0.82 }));
+        svg.append(this.svgEl('text', { x: x0 + bw / 2, y: top - 5, 'text-anchor': 'middle', fill: esMax ? '#9a3412' : '#132238', 'font-size': 11, 'font-weight': esMax ? 800 : 600 }, esMax ? `★ ${v}` : String(v)));
         svg.append(this.svgEl('text', { x: x0 + bw / 2, y: H - 10, 'text-anchor': 'middle', fill: '#5a6d85', 'font-size': 11 }, g.etiqueta));
       });
       card.append(svg);
@@ -1263,16 +1401,18 @@ window.SigadPhase2 = class {
     const critIdx = cob.periodo_critico;
     const stepLabel = Math.max(1, Math.ceil(bandas.length / 6));
 
+    let lastLabelX = -Infinity;
     bandas.forEach((b, i) => {
       const bw = Math.max(6, slot - 8);
       const x0 = padL + i * slot + (slot - bw) / 2;
+      const cx = x0 + bw / 2;
       const foco = this.session.motor.nivel >= 3 && i === critIdx;
       const sel = this.selectedBand?.etiqueta === b.etiqueta;
       const hBar = (b.porcentaje_validos / 100) * innerH;
       const rect = this.svgEl('rect', {
         x: x0, y: padT + innerH - hBar, width: bw, height: Math.max(2, hBar), rx: 4,
-        fill: foco ? '#c26d15' : '#2259c9', opacity: sel || foco ? 1 : 0.8,
-        stroke: sel ? '#132238' : 'none', 'stroke-width': 2,
+        fill: foco ? '#ea580c' : '#2563eb', opacity: sel || foco ? 1 : 0.84,
+        stroke: sel ? '#0f172a' : 'none', 'stroke-width': 2,
         class: 'f2v3-click', tabindex: 0, role: 'button',
         'aria-label': `${b.etiqueta}: ${b.porcentaje_validos}% registros completos`,
       });
@@ -1281,10 +1421,13 @@ window.SigadPhase2 = class {
       rect.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
       svg.append(rect);
 
-      if (i % stepLabel === 0 || i === bandas.length - 1 || foco || sel) {
+      const quiereEtiqueta = (i % stepLabel === 0 || i === bandas.length - 1 || foco || sel);
+      const muyCercaDelFinal = i !== bandas.length - 1 && (padL + (bandas.length - 1) * slot + slot / 2 - cx) < 52;
+      if (quiereEtiqueta && !muyCercaDelFinal && (cx - lastLabelX >= 52 || foco || sel)) {
+        lastLabelX = cx;
         svg.append(this.svgEl('text', {
-          x: x0 + bw / 2, y: H - 10, 'text-anchor': 'middle',
-          fill: foco ? '#c26d15' : '#5a6d85', 'font-size': 11, 'font-weight': foco ? 700 : 400,
+          x: cx, y: H - 10, 'text-anchor': 'middle',
+          fill: foco ? '#ea580c' : '#475569', 'font-size': 11, 'font-weight': foco ? 700 : 500,
         }, b.etiqueta));
       }
     });
